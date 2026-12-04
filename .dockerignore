@@ -7,3 +7,6 @@
 !scripts/dependencies.sha256
 !src/
 !src/**
+!docs/
+!docs/*.html
+!docs/wiki.css

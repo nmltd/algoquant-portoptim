@@ -53,6 +53,11 @@ public final class App {
                 try (var resource = App.class.getResourceAsStream("/web" + name)) {
                     send(exchange, 200, type, Objects.requireNonNull(resource).readAllBytes());
                 }
+            } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
+                String type = path.endsWith(".css") ? "text/css" : "text/html";
+                try (var resource = App.class.getResourceAsStream(path)) {
+                    send(exchange, 200, type, Objects.requireNonNull(resource).readAllBytes());
+                }
             } else {
                 error(exchange, 404, "Page not found.");
             }

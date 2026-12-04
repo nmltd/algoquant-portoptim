@@ -15,3 +15,6 @@
 !src/**/*.html
 !src/**/*.css
 !src/**/*.js
+!docs/
+!docs/*.html
+!docs/wiki.css
