@@ -8,7 +8,7 @@ RUN bash scripts/build.sh
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /app/build/classes build/classes
+COPY --from=build --chmod=755 /app/build/classes build/classes
 COPY --from=build --chmod=755 /app/deps deps
 COPY --chmod=755 scripts/start.sh scripts/
 ENV PORT=3000 NM_LICENSE_DIR=/secrets
