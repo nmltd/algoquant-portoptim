@@ -14,6 +14,9 @@ public final class App {
             .registerTypeAdapter(LocalDate.class, (JsonSerializer<LocalDate>) (date, type, context) -> new JsonPrimitive(date.toString()))
             .registerTypeAdapter(LocalDate.class, (JsonDeserializer<LocalDate>) (value, type, context) -> LocalDate.parse(value.getAsString()))
             .create();
+    private static final String CONTENT_SECURITY_POLICY =
+            "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"
+            + ("1".equals(System.getenv("PORTOPTIM_EMBED_PREVIEW")) ? "" : "; frame-ancestors 'none'");
     private static final RunStore STORE = new RunStore();
     private static final Semaphore RUN_SLOTS = new Semaphore(3);
 
@@ -30,8 +33,7 @@ public final class App {
         try {
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
-            exchange.getResponseHeaders().set("Content-Security-Policy",
-                    "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+            exchange.getResponseHeaders().set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
             String path = exchange.getRequestURI().getRawPath();
             String method = exchange.getRequestMethod();
             if (path.startsWith("/api/")) exchange.getResponseHeaders().set("Cache-Control", "no-store");
