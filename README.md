@@ -12,6 +12,8 @@ Use a JDK 21, GitHub CLI with read access to the AlgoQuant release, curl and a v
 ./scripts/start.sh
 ```
 
+The dependency script also fetches the Coinbase historical-data downloader from a pinned AlgoQuant commit. It is compiled alongside the app until a published AlgoQuant distribution includes it.
+
 Open http://localhost:3000 and select **Run optimization** to try the prefilled demo. Set `PORT` to change the listening port. Local JSON reports are saved under `runs/` by default. Set `RUN_DIR` to use a different directory.
 
 ## Documentation

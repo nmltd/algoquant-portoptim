@@ -1,6 +1,7 @@
 *
 !Dockerfile
 !deps/
+!deps/CoinbaseDailyCloseDownloader.java
 !deps/*.jar
 !scripts/
 !scripts/*.sh

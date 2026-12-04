@@ -2,6 +2,7 @@
 !Dockerfile
 !.dockerignore
 !deps/
+!deps/CoinbaseDailyCloseDownloader.java
 !deps/algoquant-3.3.2.jar
 !deps/gson-2.13.2.jar
 !scripts/

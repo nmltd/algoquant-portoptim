@@ -1,7 +1,7 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY scripts/build.sh scripts/dependencies.sha256 scripts/
-COPY deps/gson-2.13.2.jar deps/algoquant-3.3.2.jar deps/
+COPY deps/gson-2.13.2.jar deps/algoquant-3.3.2.jar deps/CoinbaseDailyCloseDownloader.java deps/
 COPY src src
 COPY docs docs
 RUN cd deps && sha256sum -c ../scripts/dependencies.sha256

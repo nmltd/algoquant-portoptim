@@ -1,6 +1,7 @@
 package tech.nmfin.portoptim;
 
 import com.google.gson.*;
+import tech.nmfin.algoquant.data.historicaldata.coinbase.CoinbaseDailyCloseDownloader;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
@@ -8,6 +9,7 @@ import java.time.*;
 import java.util.*;
 
 final class MarketData {
+    private static final CoinbaseDailyCloseDownloader COINBASE = new CoinbaseDailyCloseDownloader();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
     static List<NavigableMap<LocalDate, Double>> load(Portfolio.Request run) throws Exception {
@@ -30,7 +32,7 @@ final class MarketData {
     private static NavigableMap<LocalDate, Double> fetch(Portfolio.Request run, String symbol) throws Exception {
         try {
             return switch (run.source()) {
-                case "coinbase" -> coinbase(run, symbol);
+                case "coinbase" -> COINBASE.download(symbol, run.start(), run.end());
                 case "yahoo" -> yahoo(run, symbol);
                 default -> throw new IllegalStateException();
             };
@@ -46,18 +48,6 @@ final class MarketData {
                 HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) throw new IOException("Provider returned HTTP " + response.statusCode());
         return new JsonParser().parse(response.body());
-    }
-
-    private static NavigableMap<LocalDate, Double> coinbase(Portfolio.Request run, String symbol) throws Exception {
-        String url = "https://api.exchange.coinbase.com/products/" + symbol + "/candles?granularity=86400"
-                + "&start=" + run.start() + "T00:00:00Z&end=" + run.end().plusDays(1) + "T00:00:00Z";
-        var result = new TreeMap<LocalDate, Double>();
-        for (var value : get(url).getAsJsonArray()) {
-            var candle = value.getAsJsonArray();
-            var date = Instant.ofEpochSecond(candle.get(0).getAsLong()).atOffset(ZoneOffset.UTC).toLocalDate();
-            add(result, run, date, candle.get(4));
-        }
-        return result;
     }
 
     private static NavigableMap<LocalDate, Double> yahoo(Portfolio.Request run, String symbol) throws Exception {
