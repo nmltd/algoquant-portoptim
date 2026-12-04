@@ -16,7 +16,7 @@ export PROJECT_ID=YOUR_PROJECT_ID
 gcloud projects create "$PROJECT_ID" --name="NM FinTech Portfolio Optimizer"
 gcloud billing projects link "$PROJECT_ID" --billing-account=YOUR_BILLING_ACCOUNT</code></pre>
 <p>For an existing project, use its ID and skip project creation. Use the intended organization or folder in the project creation command if required by its policy.</p>
-<h2>2. Build and deploy</h2><p>From the application repository, sign in to GitHub CLI with read access to the AlgoQuant 3.3.2 release, and provide a valid NM runtime license. The deployment script checks dependency hashes, configures an instance identity with bucket-scoped access, creates the license secret if absent, submits Cloud Build and deploys Cloud Run. The build identity needs permission to write to the regional Artifact Registry repository.</p>
+<h2>2. Build and deploy</h2><p>From the application repository, sign in to GitHub CLI with read access to the AlgoQuant 3.3.2 release, and provide a valid NM runtime license. If Secret Manager already contains the license in <code>portoptim-nm-license</code>, omit <code>NM_LICENSE_FILE</code>. The deployment script checks dependency hashes, configures an instance identity with bucket-scoped access, creates the license secret if absent, submits Cloud Build and deploys Cloud Run. The build identity needs permission to write to the regional Artifact Registry repository.</p>
 <pre><code>gh auth login
 export NM_LICENSE_FILE=/absolute/path/to/nm.lic
 ./scripts/deploy.sh</code></pre>
