@@ -1,0 +1,9 @@
+body{margin:0;background:#f2f6f8;color:#14283a;font:1rem/1.65 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:24px}
+nav{display:flex;gap:16px;flex-wrap:wrap;border-bottom:1px solid #c4d6e0;padding-bottom:12px}
+a{color:#006d72;text-underline-offset:3px}
+nav a[aria-current]{font-weight:750}
+article{margin-top:22px;padding:clamp(16px,5vw,36px);background:#fff;border:1px solid #d6e2e9;border-radius:12px}
+h1,h2{line-height:1.22}h1{font-size:clamp(2rem,5vw,3rem);margin-top:0}
+pre{overflow:auto;background:#eaf1f4;border-radius:6px;padding:13px}code{font-size:.91em}
+th,td{padding:.55em;border-bottom:1px solid #d6e2e9;text-align:left;vertical-align:top}table{border-collapse:collapse;width:100%}

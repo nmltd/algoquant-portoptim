@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!deps/
+!deps/*.jar
+!scripts/
+!scripts/*.sh
+!scripts/dependencies.sha256
+!src/
+!src/**

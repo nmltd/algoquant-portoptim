@@ -1,0 +1,6 @@
+/build/
+/deps/
+/runs/
+/license/
+.env
+/log/

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markowitz and report statistics · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<body><main><nav aria-label="Documentation">
+<a href="index.html">Getting started</a>
+<a href="usage.html">Usage</a>
+<a href="markowitz.html" aria-current="page">Markowitz</a>
+<a href="demo.html">Demo</a>
+<a href="deployment.html">Deployment</a>
+</nav><article><h1>Markowitz and report statistics</h1>
+<p>Markowitz mean–variance optimization allocates capital according to the estimated trade-off between expected return and variance. Portfolio expected return is the weighted sum of asset means, and portfolio variance is the quadratic form <var>w</var><sup>T</sup> Σ <var>w</var> of weights and covariance.</p>
+<h2>Inputs and constraints</h2><p>The application passes the training matrix of daily simple returns to AlgoQuant’s <code>MarkowitzOptimizationAlgorithm</code>. The rows are ordered by date and columns follow the entered symbols. AlgoQuant estimates the mean vector and covariance matrix from these returns and sets the user's risk-aversion coefficient on its critical-line solver. The default solver is fully invested and long-only. A higher coefficient puts more weight on controlling variance. Because these inputs are noisy estimates, small changes to the universe or history can materially change weights.</p>
+<h2>Test-period evaluation</h2><p>The split is chronological. The fitted weights remain fixed as targets throughout the test period and are reset at each observation. The benchmark always targets 1/N per asset on the same dates. Equity starts at 1 and compounds daily weighted returns. Both series exclude commissions, slippage, borrow costs and taxes. This is a single historical holdout simulation without transaction costs.</p>
+<table><thead><tr><th>Statistic</th><th>Calculation</th></tr></thead><tbody>
+<tr><td>Total return</td><td>Ending equity minus 1.</td></tr>
+<tr><td>Annualized return</td><td>Ending equity raised to periods per year divided by test observations, minus 1.</td></tr>
+<tr><td>Annualized volatility</td><td>Sample standard deviation of test returns multiplied by the square root of periods per year.</td></tr>
+<tr><td>Sharpe ratio</td><td>Annualized arithmetic mean test return divided by annualized volatility, using a zero risk-free rate. Unavailable at effectively zero volatility.</td></tr>
+<tr><td>Maximum drawdown</td><td>Most negative percentage decline in equity from a previous running peak.</td></tr>
+</tbody></table>
+<p>Annualization uses 252 observations per year for Yahoo and 365 for Coinbase and synthetic daily series.</p>
+<p>Markowitz, H. (1952). Portfolio Selection. <cite>The Journal of Finance</cite> 7(1), 77–91. <a href="https://doi.org/10.2307/2975974">Paper</a></p>
+</article></main></body></html>

@@ -1,0 +1,9 @@
+.git
+.gitignore
+.gcloudignore
+license/
+runs/
+log/
+build/
+docs/
+.env

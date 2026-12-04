@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Using the application · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<body><main><nav aria-label="Documentation">
+<a href="index.html">Getting started</a>
+<a href="usage.html" aria-current="page">Usage</a>
+<a href="markowitz.html">Markowitz</a>
+<a href="demo.html">Demo</a>
+<a href="deployment.html">Deployment</a>
+</nav><article><h1>Using the application</h1>
+<h2>Choose a price source</h2>
+<table><thead><tr><th>Source</th><th>Prices and symbols</th></tr></thead><tbody>
+<tr><td>Synthetic demo</td><td>Deterministic simulated daily prices. The supplied ALPHA, BETA and GAMMA symbols are illustrative.</td></tr>
+<tr><td>Yahoo Finance</td><td>USD listings with adjusted closes. Start with SPY, TLT and GLD. Data availability and rate limits are controlled by Yahoo.</td></tr>
+<tr><td>Coinbase Exchange</td><td>UTC daily candle closes in USD, such as BTC-USD, ETH-USD and SOL-USD. The date window can span at most 298 days.</td></tr>
+</tbody></table>
+<p>Enter 2–8 distinct symbols and a completed date range. The app intersects the price dates across all assets and computes simple close-to-close returns. A return spans adjacent dates on this common calendar, so a missing session can create a longer interval. Check the actual fit and test dates on the report.</p>
+<h2>Set up a run</h2><p>Set positive risk aversion and choose 50–85% for training. The app requires at least 40 common returns and at least 12 test returns. Start with 70% training and risk aversion 10. If a provider refuses a request, check the symbols and dates, retry later, or use the demo.</p>
+<h2>Retrieve or export a report</h2><p>A successful run saves automatically. Use Saved runs in the same browser or paste its run ID from any browser with access to the application. Treat the ID as a private link because anyone with it can retrieve the report. Export CSV includes weights, statistics, and the dated test series.</p>
+<p>Live results can change as providers revise their histories. The saved report preserves the output of that run.</p>
+</article></main></body></html>

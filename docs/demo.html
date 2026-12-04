@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Worked demo · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<body><main><nav aria-label="Documentation">
+<a href="index.html">Getting started</a>
+<a href="usage.html">Usage</a>
+<a href="markowitz.html">Markowitz</a>
+<a href="demo.html" aria-current="page">Demo</a>
+<a href="deployment.html">Deployment</a>
+</nav><article><h1>Worked demo</h1>
+<ol>
+<li>Open the <a href="https://portoptim.nmfin.tech/">application</a> or a local instance.</li>
+<li>Choose Synthetic demo and enter ALPHA, BETA, GAMMA. Use January 1 to September 30, 2024, risk aversion 10, and a 70% training split.</li>
+<li>Select Run optimization. The report uses 191 training returns through July 10 and 82 test returns through September 30.</li>
+<li>Check the weights. Rounded targets are 19.84% ALPHA, 71.78% BETA and 8.39% GAMMA. Small rounding discrepancies are expected.</li>
+<li>Compare test equity against equal weight. Switch to drawdown to see each strategy's worst declines from a previous peak. Change risk aversion and rerun to compare allocations.</li>
+<li>Copy the run ID and open it from Saved runs. Export the CSV to inspect the numerical series.</li>
+</ol>
+<h2>Try historical prices</h2><p>Switch to Coinbase and use BTC-USD, ETH-USD and SOL-USD with the same dates. For stock and ETF history, choose Yahoo Finance and use SPY, TLT and GLD. Live data depends on provider access.</p>
+</article></main></body></html>
