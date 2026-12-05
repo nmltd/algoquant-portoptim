@@ -9,13 +9,13 @@ window.PerformanceReport = (() => {
  function value(n,unit){return !Number.isFinite(n)?'N/A':unit==='fraction'?pct(n):unit==='USD'?usd(n):decimal(n);}
  function readable(m){return m.status!=='ok'||!Number.isFinite(m.value)?m.display||'N/A':value(m.value,m.unit);}
  function saveFile(name,content,type){const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
- function renderLibrary(accounts,source,allOpen){
-  $('measure-benchmark').textContent=source;
-  const query=$('measure-filter').value.trim().toLowerCase(),groups=new Map(),maps=accounts.map(a=>new Map((a.measures||[]).map(m=>[key(m),m])));
-  $('clear-search').disabled=!query;
+ function renderLibrary(accounts, source, allOpen, root = document, query = '') {
+  const byId = id => root.querySelector('#' + id);
+  byId('measure-benchmark').textContent = source;
+  const groups=new Map(),maps=accounts.map(a=>new Map((a.measures||[]).map(m=>[key(m),m])));
   const metrics=accounts[0]?.measures||[];
   for(const m of metrics){if(query&&!((m.group+' '+m.label+' '+m.sourceClass+' '+m.unit).toLowerCase().includes(query)))continue;if(!groups.has(m.group))groups.set(m.group,[]);groups.get(m.group).push(m);}
-  $('measure-count').textContent=metrics.length+' scalar results per account. Long period tables are omitted; unsupported statistics retain their status.';
+  byId('measure-count').textContent=metrics.length+' scalar results per account. Long period tables are omitted; unsupported statistics retain their status.';
   const content=[];
   for(const [group,rows]of groups){
    const details=element('details',null,'measure-group');details.append(element('summary',group+' ('+rows.length+')'));details.open=!!query||allOpen===true;
@@ -36,13 +36,14 @@ window.PerformanceReport = (() => {
    }
    table.append(body);wrap.append(table);details.append(wrap);content.push(details);
   }
-  $('library-measures').replaceChildren(...content);
+  byId('library-measures').replaceChildren(...content);
  }
- function renderComparison(accounts, note, periodsPerYear){
-  $('comparison-panel').hidden=false;$('comparison-note').textContent=note;
+ function renderComparison(accounts, note, periodsPerYear, root = document) {
+  const byId = id => root.querySelector('#' + id);
+  byId('comparison-panel').hidden=false;byId('comparison-note').textContent=note;
   const unit=accounts[0].valueUnit||'USD';
   const cards=[['Total return','totalReturn','fraction'],['Annualized growth (CAGR)','cagr','fraction'],['Maximum drawdown','maxDrawdown','fraction'],['Annualized volatility','annualizedVolatility','fraction'],['Sharpe ratio','sharpe','ratio'],['Final portfolio value','finalNav',unit],['Net profit / loss','pnl',unit]];
-  $('metrics').replaceChildren(...cards.map(([label,field,u])=>{
+  byId('metrics').replaceChildren(...cards.map(([label,field,u])=>{
    const card=element('div',null,'metric paired-metric');card.append(element('p',label));
    accounts.forEach((a,i)=>{const row=element('div',null,'paired-line'),name=element('span',a.name);name.classList.add('series-'+i);row.append(name,element('strong',value(a.stats[field],u)));card.append(row);});return card;
   }));
@@ -54,7 +55,7 @@ window.PerformanceReport = (() => {
    ['Risk-adjusted ratios','ratio',[stat('Sharpe · daily × √' + periodsPerYear,'sharpe'),measure('Sortino · monthly, annualized','SortinoRatioMonthlyAnnualized'),measure('Calmar · library annual return','CalmarRatio')]],
    ['Portfolio and profit',unit,[stat('Final value','finalNav'),stat('Profit / loss','pnl')]]
   ];
-  $('comparison-charts').replaceChildren(...charts.map(([title,u,rows])=>comparisonChart(title,u,rows,accounts.map(a=>a.name))));
+  byId('comparison-charts').replaceChildren(...charts.map(([title,u,rows])=>comparisonChart(title,u,rows,accounts.map(a=>a.name))));
  }
  function comparisonChart(title,unit,rows,names){
   const panel=element('section',null,'comparison-chart'),heading=element('h3',title),legend=element('div',null,'comparison-legend'),hidden=new Set();
@@ -90,22 +91,24 @@ window.PerformanceReport = (() => {
 
  function renderTimeline() {
   const points = current.points.slice(windowStart, windowStart + windowSize);
-  const field = drawdown ? 'drawdown' : 'nav';
+  drawTimeline($('chart'), points, current.names, drawdown ? 'drawdown' : 'nav');
+  $('chart-values').textContent = points[0].date + ' to ' + points.at(-1).date;
+ }
+
+ function drawTimeline(chart, points, names, field) {
   const values = points.flatMap(point => point[field]);
   const low = Math.min(...values), high = Math.max(...values);
   const pad = Math.max((high - low) * .08, .001);
   const min = low - pad, max = high + pad;
   const y = value => 220 - 200 * (value - min) / (max - min);
   const x = index => 67 + 592 * index / (points.length - 1);
-  const chart = $('chart');
   chart.replaceChildren();
-  $('chart-values').textContent = points[0].date + ' to ' + points.at(-1).date;
   for (let i = 0; i <= 4; i++) {
    const tick = min + (max - min) * i / 4, height = y(tick);
    chart.append(svgNode('line', {x1:67,x2:659,y1:height,y2:height,class:'grid-lines'}),
-    svgNode('text', {x:56,y:height+4,'text-anchor':'end',class:'axis'}, drawdown ? pct(tick) : decimal(tick)));
+    svgNode('text', {x:56,y:height+4,'text-anchor':'end',class:'axis'}, field === 'drawdown' ? pct(tick) : decimal(tick)));
   }
-  current.names.forEach((_, i) => {
+  names.forEach((_, i) => {
    const path = points.map((point, k) => x(k) + ',' + y(point[field][i])).join(' ');
    chart.append(svgNode('polyline', {points:path,fill:'none',stroke:colors[i % colors.length],
     'stroke-width':2.4,'stroke-dasharray':i ? '5 4' : 'none'}));
@@ -127,10 +130,15 @@ window.PerformanceReport = (() => {
   renderTimeline();
  }
 
+ function benchmarkNote(result) {
+  return 'Benchmark-relative measures use ' + result.benchmarkName + '. Execution and position measures require records beyond portfolio values.';
+ }
+
  function refreshMeasures() {
   if (!analysis) return;
-  renderLibrary(analysis.accounts,
-   'Benchmark-relative measures use ' + analysis.benchmarkName + '. Execution and position measures require records beyond portfolio values.', allOpen);
+  const query = $('measure-filter').value.trim().toLowerCase();
+  $('clear-search').disabled = !query;
+  renderLibrary(analysis.accounts, benchmarkNote(analysis), allOpen, document, query);
  }
 
  function showFallback(stats, names) {
@@ -170,6 +178,7 @@ window.PerformanceReport = (() => {
   $('measure-filter').value = '';
   $('clear-search').disabled = true;
   $('download-measures').disabled = true;
+  $('download-html').disabled = true;
   $('measure-count').textContent = '';
   $('measure-benchmark').textContent = '';
   $('library-measures').replaceChildren();
@@ -195,7 +204,69 @@ window.PerformanceReport = (() => {
    $('analysis-status').textContent = 'Detailed analysis is unavailable. The saved statistics are shown below.';
    showFallback(report.stats, report.names);
    $('fallback-measures').hidden = false;
+  } finally {
+   if (!controller.signal.aborted) $('download-html').disabled = false;
   }
+ }
+
+ async function downloadHtml() {
+  const report = current;
+  const result = $('result').cloneNode(true);
+  if (analysis) {
+   renderLibrary(analysis.accounts, benchmarkNote(analysis), true, result);
+   renderComparison(analysis.accounts,
+    'Maximum drawdown is shown as a signed loss. Volatility is shown as a positive value. CAGR uses elapsed calendar time.',
+    analysis.periodsPerYear, result);
+  }
+  const chart = result.querySelector('#chart');
+  result.querySelector('#chart-title').textContent = 'Test equity';
+  drawTimeline(chart, report.points, report.names, 'nav');
+  const drawdownChart = chart.cloneNode(false);
+  drawdownChart.id = 'export-drawdown';
+  drawdownChart.removeAttribute('aria-labelledby');
+  drawdownChart.setAttribute('aria-label', 'Test drawdown');
+  drawTimeline(drawdownChart, report.points, report.names, 'drawdown');
+  const drawdownHeading = element('h3', 'Test drawdown');
+  chart.after(drawdownHeading, drawdownChart);
+
+  // A static snapshot includes all data and styles without depending on the live app.
+  result.querySelectorAll('.measure-tools, .comparison-hover, #history-help, #chart-values, #analysis-status, button')
+   .forEach(node => node.remove());
+  result.querySelectorAll('.comparison-legend').forEach(legend => {
+   const labels = report.names.map((name, i) => element('span', name, 'series-' + i));
+   legend.replaceChildren(...labels);
+   legend.classList.add('chart-series-key');
+  });
+  result.querySelectorAll('details').forEach(group => {group.open = true;});
+  result.querySelectorAll('[tabindex], [aria-describedby]').forEach(node => {
+   node.removeAttribute('tabindex');
+   node.removeAttribute('aria-describedby');
+  });
+  const source = result.querySelector('#pdf-report-url');
+  source.classList.remove('pdf-only');
+  source.classList.add('hint');
+  source.textContent = '';
+  const link = element('a', 'Open the original online report');
+  link.href = report.url;
+  source.append(link);
+
+  const response = await fetch('/style.css');
+  if (!response.ok) throw new Error('Report styles could not be loaded.');
+  const doc = document.implementation.createHTMLDocument(report.title);
+  doc.documentElement.lang = document.documentElement.lang || 'en';
+  const viewport = doc.createElement('meta');
+  viewport.name = 'viewport';
+  viewport.content = 'width=device-width,initial-scale=1';
+  const styles = doc.createElement('style');
+  styles.textContent = await response.text() + '\n#export-drawdown{display:block;width:100%;margin-top:8px}.chart-series-key{margin:0;color:var(--muted);font-size:.82rem}';
+  const charset = doc.createElement('meta');
+  charset.setAttribute('charset', 'utf-8');
+  doc.head.prepend(charset);
+  doc.head.append(viewport, styles);
+  const main = doc.createElement('main');
+  main.append(result);
+  doc.body.append(main);
+  saveFile('portoptim-' + report.id + '.html', '<!doctype html>\n' + doc.documentElement.outerHTML, 'text/html;charset=utf-8');
  }
 
  function install({status, exportCsv}) {
@@ -268,6 +339,13 @@ window.PerformanceReport = (() => {
   $('download-report').addEventListener('click', () => {
    const snapshot = {...current.snapshot, performanceAnalysis:analysis};
    saveFile('portoptim-' + current.id + '.json', JSON.stringify(snapshot, null, 2), 'application/json');
+  });
+  $('download-html').addEventListener('click', async () => {
+   try {
+    await downloadHtml();
+   } catch {
+    status('Could not download the HTML report. Try again.', true);
+   }
   });
   $('export-pdf').addEventListener('click', () => window.print());
   let printState;
