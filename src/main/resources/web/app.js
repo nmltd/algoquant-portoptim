@@ -2,6 +2,8 @@
 
 const $ = id => document.getElementById(id);
 const form = $('setup');
+const reportLink = $('report-link');
+const runIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const statusLine = $('status');
 const percent = new Intl.NumberFormat('en', {style: 'percent', maximumFractionDigits: 2});
 const sources = {demo: 'Synthetic demo', coinbase: 'Coinbase', yahoo: 'Yahoo Finance'};
@@ -97,10 +99,15 @@ form.addEventListener('submit', async event => {
 
 async function openRun(id) {
   if (busy) return;
+  const runId = id.trim().toLowerCase();
+  if (!runIdPattern.test(runId)) {
+    status('Enter a valid run ID.', true);
+    return;
+  }
   setBusy(true);
   status('Retrieving report…');
   try {
-    show(await api('/api/runs/' + encodeURIComponent(id.trim().toLowerCase())));
+    show(await api('/api/runs/' + encodeURIComponent(runId)));
     status('Saved report loaded.');
   } catch (error) {
     status(error.message, true);
@@ -170,6 +177,11 @@ function show(data) {
     element('li', 'AlgoQuant ' + data.engine + ' · ' + data.periodsPerYear + ' periods per year.'));
   $('run-id').textContent = data.id;
   $('code').value = data.id;
+  const url = new URL('/markowitz/basic', window.location.origin);
+  url.searchParams.set('run', data.id);
+  reportLink.href = url.href;
+  reportLink.textContent = url.href;
+  window.history.replaceState(null, '', url);
   remember(data);
   renderChart();
 }
@@ -224,6 +236,16 @@ $('copy').addEventListener('click', async () => {
   }
 });
 
+$('copy-report-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(reportLink.href);
+    status('Report URL copied.');
+  } catch {
+    reportLink.focus();
+    status('Use the report link to copy its address.');
+  }
+});
+
 $('download').addEventListener('click', () => {
   const rows = [
     ['Run ID', report.id], ['AlgoQuant', report.engine], ['Method', report.methodLabel],
@@ -244,3 +266,5 @@ $('download').addEventListener('click', () => {
 });
 
 renderHistory();
+const linkedRun = new URLSearchParams(window.location.search).get('run');
+if (linkedRun !== null) openRun(linkedRun);
