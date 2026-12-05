@@ -48,6 +48,11 @@ function localHistory() {
   catch { return []; }
 }
 
+const historyTimestamp = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  second: '2-digit', fractionalSecondDigits: 3, timeZoneName: 'short'
+});
+
 function renderHistory() {
   $('history').replaceChildren(...localHistory().map(entry => {
     const item = element('li');
@@ -56,7 +61,7 @@ function renderHistory() {
     if (entry.created) {
       const timestamp = new Date(entry.created);
       if (Number.isFinite(timestamp.getTime())) {
-        const label = timestamp.toISOString().replace('T', ' ').replace('Z', ' UTC');
+        const label = historyTimestamp.format(timestamp);
         const time = element('time', label);
         time.dateTime = entry.created;
         button.append(time);
