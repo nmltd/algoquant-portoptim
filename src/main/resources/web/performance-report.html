@@ -5,23 +5,17 @@
       <h2 id="report-title"></h2>
       <p id="details"></p>
     </div>
-    <div class="measure-tools">
+    <div class="measure-tools report-exports" role="group" aria-label="Report exports">
       <button id="export-pdf" type="button">Export to PDF</button>
       <a id="download-workbook" class="report-action" download>Download Excel report ↓</a>
     </div>
   </div>
-  <div class="measure-tools" role="group" aria-label="Report display controls">
-    <button id="expand-all" type="button" aria-controls="library-measures">Expand all</button>
-    <button id="collapse-all" type="button" aria-controls="library-measures">Collapse all</button>
-    <span class="hint">Open or close all summary-measure groups.</span>
-  </div>
-  <div class="report-head saved-report">
-    <p class="run-id">Saved <time id="report-created"></time> · Run ID <code id="run-id"></code></p>
-    <div class="measure-tools">
-      <a id="report-link" class="report-action">Open saved report ↗</a>
+  <div class="saved-report">
+    <p class="run-id">Saved <time id="report-created"></time> <span class="saved-run-id">· Run ID <code id="run-id"></code></span></p>
+    <div class="measure-tools" role="group" aria-label="Saved report actions">
       <button id="copy-report-link" type="button">Copy URL</button>
-      <a id="new-backtest" class="report-action">New backtest</a>
       <button id="copy" type="button">Copy ID</button>
+      <a id="new-backtest" class="report-action">New backtest</a>
     </div>
   </div>
   <p id="pdf-report-url" class="pdf-only"></p>
@@ -50,7 +44,13 @@
   <p id="history-help" class="hint">Hover over the chart for dated values. Use +/− to zoom, ←/→ to pan, or Home to reset.</p>
 </details>
 <section class="panel">
-  <h3>Summary measures · side-by-side</h3>
+  <div class="report-head measures-heading">
+    <h3>Summary measures · side-by-side</h3>
+    <div class="measure-tools" role="group" aria-label="Summary measure display controls">
+      <button id="expand-all" type="button" aria-controls="library-measures">Expand all</button>
+      <button id="collapse-all" type="button" aria-controls="library-measures">Collapse all</button>
+    </div>
+  </div>
   <p id="measure-benchmark" class="hint"></p>
   <div class="measure-tools">
     <input id="measure-filter" type="search" placeholder="Find a measure" aria-label="Filter performance measures">
