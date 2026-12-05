@@ -12,8 +12,10 @@
 <li>Open the <a href="https://portoptim.nmfin.tech/markowitz/basic">Basic Markowitz optimizer</a> or a local instance.</li>
 <li>Keep the Yahoo Finance preset with AAPL, MSFT, NVDA, AMZN, GOOGL, META and TSLA. Use January 1, 2020 as the start, the prefilled end date, risk aversion 10 and a 70% training split.</li>
 <li>Select Run optimization. Check the actual training and test dates and the optimized weights in the report.</li>
-<li>Compare test equity against equal weight. Switch to drawdown to see each strategy's worst declines from a previous peak. Change risk aversion and rerun to compare allocations.</li>
-<li>Copy the run ID and open it from Saved runs. Export the CSV to inspect the numerical series.</li>
+<li>Compare test equity, annualized volatility, and maximum drawdown against equal weight. Equal weight starts each test observation with one seventh allocated to each stock.</li>
+<li>Rerun at risk aversion 1 and 100, holding symbols, dates, and training percentage fixed. Compare the largest weight, test return, and test volatility for all three runs. Higher risk aversion favors lower variance in training. Test volatility can move differently because the test sample has its own covariance.</li>
+<li>Copy the report URL to reopen that exact run. Download the Excel report to inspect dated values and measures, or save a standalone HTML report.</li>
 </ol>
-<h2>Try another data source</h2><p>Switch to Coinbase for BTC-USD, ETH-USD and SOL-USD. Keep the same dates. The optimizer starts with the first date that has a closing price for all selected assets.</p>
+<h2>Try another data source</h2><p>Switch to Coinbase for BTC-USD, ETH-USD and SOL-USD. Keep the same requested dates. The actual start can move forward if an asset was listed later. Coinbase includes weekend candles, so the date of the 70% split can differ from the stock run.</p>
+<p>See the <a href="markowitz.html">Markowitz tutorial</a> for the objective, covariance calculation, and interpretation of risk aversion.</p>
 </article></main></body></html>
