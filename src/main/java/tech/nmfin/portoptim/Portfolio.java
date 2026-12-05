@@ -44,9 +44,7 @@ final class Portfolio {
     static Report run(Request request) throws Exception {
         request.validate();
         var prices = MarketData.load(request);
-        var dates = new ArrayList<>(prices.getFirst().keySet());
-        for (var series : prices) dates.retainAll(series.keySet());
-        Collections.sort(dates);
+        var dates = commonDates(request, prices);
         int n = prices.size();
         int count = dates.size() - 1;
         if (count < 40) throw new IllegalArgumentException("Fewer than 40 usable returns on common dates.");
@@ -99,6 +97,25 @@ final class Portfolio {
                 "Markowitz mean–variance", periods, split, count - split, dates.getFirst().toString(),
                 dates.get(split).toString(), dates.getLast().toString(), weights,
                 strategy.stats(), benchmark.stats(), curve, notes);
+    }
+
+    static List<LocalDate> commonDates(Request request, List<NavigableMap<LocalDate, Double>> prices) {
+        var common = new TreeSet<>(prices.getFirst().keySet());
+        for (var series : prices) common.retainAll(series.keySet());
+        if (request.source().equals("coinbase") && !common.isEmpty()) {
+            LocalDate expected = common.getFirst();
+            for (LocalDate date : common) {
+                if (!date.equals(expected)) throw incompleteCoinbaseHistory(expected);
+                expected = expected.plusDays(1);
+            }
+            if (!expected.isAfter(request.end())) throw incompleteCoinbaseHistory(expected);
+        }
+        return new ArrayList<>(common);
+    }
+
+    private static IllegalArgumentException incompleteCoinbaseHistory(LocalDate missing) {
+        return new IllegalArgumentException("Coinbase history is incomplete. No common daily close on "
+                + missing + ". Retry or choose a continuous date range.");
     }
 
     private static final class Performance {
