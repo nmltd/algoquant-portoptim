@@ -25,16 +25,15 @@
         <form id="setup">
           <label for="source">Data source</label>
           <select id="source" name="source">
-            <option value="demo">Synthetic demo</option>
             <option value="yahoo">Yahoo Finance · US listings</option>
             <option value="coinbase">Coinbase Exchange · USD pairs</option>
           </select>
           <label for="symbols">Assets</label>
-          <input id="symbols" name="symbols" required aria-describedby="asset-help" value="ALPHA, BETA, GAMMA">
+          <input id="symbols" name="symbols" required aria-describedby="asset-help" value="AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA">
           <small id="asset-help">Enter 2–8 comma-separated symbols.</small>
           <div class="fields">
-            <div><label for="start">Start date</label><input id="start" name="start" type="date" required value="2024-01-01"></div>
-            <div><label for="end">End date</label><input id="end" name="end" type="date" required value="2024-09-30"></div>
+            <div><label for="start">Start date</label><input id="start" name="start" type="date" required value="2020-01-01"></div>
+            <div><label for="end">End date</label><input id="end" name="end" type="date" required></div>
           </div>
           <div class="fields">
             <div><label for="risk">Risk aversion</label><input id="risk" name="risk" type="number" min="0.0001" max="10000" step="any" required value="10"></div>
@@ -58,7 +57,7 @@
     <section class="report" aria-label="Optimization report">
       <div id="empty" class="panel empty">
         <svg viewBox="0 0 680 235" aria-hidden="true"><path d="M2 43H678M2 91H678M2 139H678M2 187H678M2 234H678" class="grid-lines"/><path d="M15 194L110 173L172 180L237 132L295 145L359 107L413 119L464 79L526 89L603 56L664 43" class="placeholder-line"/><path d="M15 198L110 186L172 190L237 160L295 167L359 142L413 151L464 121L526 130L603 107L664 92" class="placeholder-benchmark"/></svg>
-        <div><h2>Performance report</h2><p>Run the prefilled demo to see portfolio weights, test-period performance and drawdowns.</p></div>
+        <div><h2>Performance report</h2><p>Run an optimization to see portfolio weights, test-period performance and drawdowns.</p></div>
       </div>
       <div id="result" hidden>
         <section class="panel summary">
