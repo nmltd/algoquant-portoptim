@@ -1,7 +1,6 @@
 package tech.nmfin.portoptim;
 
 import com.google.gson.*;
-import tech.nmfin.algoquant.data.historicaldata.coinbase.CoinbaseDailyCloseDownloader;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
@@ -9,7 +8,7 @@ import java.time.*;
 import java.util.*;
 
 final class MarketData {
-    private static final CoinbaseDailyCloseDownloader COINBASE = new CoinbaseDailyCloseDownloader();
+    private static final CoinbaseHistory COINBASE = new CoinbaseHistory();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
     static List<NavigableMap<LocalDate, Double>> load(Portfolio.Request run) throws Exception {

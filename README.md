@@ -12,7 +12,7 @@ Use a JDK 21, GitHub CLI with read access to the AlgoQuant release, curl and a v
 ./scripts/start.sh
 ```
 
-The dependency script also fetches the Coinbase historical-data downloader from a pinned AlgoQuant commit. It is compiled alongside the app until a published AlgoQuant distribution includes it.
+The dependency script also fetches the Coinbase cache sources from a pinned AlgoQuant commit. They are compiled alongside the app until a published AlgoQuant distribution includes it.
 
 Open http://localhost:3000 and select **Run optimization** to try the prefilled demo. Set `PORT` to change the listening port. Local JSON reports are saved under `runs/` by default. Set `RUN_DIR` to use a different directory.
 
@@ -23,3 +23,5 @@ The wiki source is in [docs](docs/index.html). It includes a [walkthrough](docs/
 ## Report storage
 
 Cloud Run uses a private Cloud Storage bucket when `RUN_BUCKET` is set. The service obtains its credentials from the Cloud Run runtime identity. Each report is written as a new object with a generation-match precondition. There is no public list endpoint. Anyone with a report's random ID can read that report. The browser keeps only a list of recent report IDs and labels in local storage.
+
+Coinbase caches complete date ranges in the existing private Cloud Storage bucket when `RUN_BUCKET` is configured, so the same range can be reused across Cloud Run instances. The AlgoQuant disk cache also reuses covered ranges within an instance. Set `COINBASE_CACHE_DIR` to override its local directory (by default `data` locally and `/tmp/portoptim-cache` on Cloud Run).
