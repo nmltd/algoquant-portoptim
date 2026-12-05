@@ -7,7 +7,6 @@
 <a href="usage.html">Usage</a>
 <a href="markowitz.html" aria-current="page">Markowitz</a>
 <a href="demo.html">Demo</a>
-<a href="deployment.html">Deployment</a>
 </nav><article><h1>Markowitz and report statistics</h1>
 <p>Markowitz mean–variance optimization allocates capital according to the estimated trade-off between expected return and variance. Portfolio expected return is the weighted sum of asset means, and portfolio variance is the quadratic form <var>w</var><sup>T</sup> Σ <var>w</var> of weights and covariance.</p>
 <h2>Inputs and constraints</h2><p>The application passes the training matrix of daily simple returns to AlgoQuant’s <code>MarkowitzOptimizationAlgorithm</code>. The rows are ordered by date and columns follow the entered symbols. AlgoQuant estimates the mean vector and covariance matrix from these returns and sets the user's risk-aversion coefficient on its critical-line solver. The default solver is fully invested and long-only. A higher coefficient puts more weight on controlling variance. Because these inputs are noisy estimates, small changes to the universe or history can materially change weights.</p>
