@@ -63,11 +63,9 @@ public final class App {
                 byte[] content = webResource(name);
                 if (type.equals("text/html")) {
                     String page = new String(content, StandardCharsets.UTF_8);
-                    String slot = "<!-- shared-performance-report -->";
-                    if (page.contains(slot)) {
-                        String layout = new String(webResource("/performance-report.html"), StandardCharsets.UTF_8);
-                        content = page.replace(slot, layout).getBytes(StandardCharsets.UTF_8);
-                    }
+                    page = insertWebFragment(page, "<!-- shared-performance-report -->", "/performance-report.html");
+                    page = insertWebFragment(page, "<!-- shared-disclaimer -->", "/disclaimer.html");
+                    content = page.getBytes(StandardCharsets.UTF_8);
                 }
                 send(exchange, 200, type, content);
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
@@ -88,6 +86,11 @@ public final class App {
         } finally {
             exchange.close();
         }
+    }
+
+    private static String insertWebFragment(String page, String slot, String resource) throws IOException {
+        if (!page.contains(slot)) return page;
+        return page.replace(slot, new String(webResource(resource), StandardCharsets.UTF_8));
     }
 
     private static byte[] webResource(String name) throws IOException {
