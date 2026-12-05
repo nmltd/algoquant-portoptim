@@ -69,3 +69,50 @@ footer{max-width:1220px;margin:auto;color:var(--muted);font-size:.86rem;padding:
 .disclaimer{max-width:760px;margin-top:32px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 .disclaimer h2{color:var(--ink);font-size:1rem;margin-bottom:6px}
 .disclaimer p{margin:0}
+
+/* Shared optimizer report layout */
+.performance-heading{padding:4px 0 16px}
+.performance-heading h2{font-size:clamp(1.35rem,3vw,1.9rem);margin:0 0 6px}
+.performance-heading .report-head{flex-wrap:wrap}
+.performance-heading>.measure-tools{margin:18px 0 8px}
+.measure-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.report-action{display:inline-flex;align-items:center;min-height:40px;padding:5px 12px;border:1px solid #bdced8;border-radius:6px;background:#fff;font-size:.89rem;font-weight:650;text-decoration:none}
+.report-action:hover{background:#e8f7f5}
+.saved-report{align-items:center}
+.saved-report .run-id{margin:6px 0}
+.hint,.paired-metric p{color:var(--muted);font-size:.85rem}
+.measure-tools input{width:min(100%,18rem)}
+.comparison-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.comparison-chart{padding:12px;border:1px solid var(--line);border-radius:8px}
+.comparison-chart h3,.chart-head h3{margin:0 0 8px;font-size:1rem}
+.comparison-chart svg{display:block;width:100%}
+.comparison-legend{display:flex;flex-wrap:wrap;gap:6px}
+.comparison-legend button{min-height:32px}
+.comparison-legend button[aria-pressed=false]{opacity:.55}
+.comparison-hover{font-size:.78rem;color:var(--muted)}
+.bar-label,.bar-number{font-size:14px;fill:var(--ink)}
+.paired-metric p{margin:0 0 6px}
+.paired-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.paired-line strong{font-size:.9rem}
+.series-0{color:#188663}.series-1{color:#8a591c}
+.legend .series-0::before{border-color:#188663}.legend .series-1::before{border-color:#cf9647}
+.market-history summary,.measure-group summary{cursor:pointer;font-weight:700}
+.market-history .chart-head{margin-top:16px}
+.history-tools{margin-top:10px}
+.history-tools button{min-height:32px}
+.measure-group{border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.measure-group summary{padding:10px 12px}
+.table-wrap{overflow-x:auto}
+.measure-table td,.measure-table th{text-align:left;vertical-align:top}
+.measure-table td:last-child{min-width:180px}
+.measure-table .hint{margin:4px 0}
+.pdf-only{display:none}
+@media(max-width:680px){.performance-heading .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+  header,footer,.intro,.controls,.measure-tools,button,.comparison-legend,.comparison-hover{display:none!important}
+  body{background:white}.workspace{display:block}
+  .panel{box-shadow:none}
+  .comparison-chart,.metric,tr{break-inside:avoid}
+  .pdf-only{display:block;overflow-wrap:anywhere}
+  .table-wrap{overflow:visible}
+}

@@ -2,6 +2,8 @@ package tech.nmfin.portoptim;
 
 import com.google.gson.*;
 import com.sun.net.httpserver.*;
+import tech.nmfin.portoptim.performance.PerformanceAnalysis;
+import tech.nmfin.portoptim.performance.SpreadsheetWorkbook;
 import java.io.*;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -41,11 +43,13 @@ public final class App {
                 json(exchange, 200, Map.of("status", "ok"));
             } else if (method.equals("POST") && path.equals("/api/runs")) {
                 create(exchange);
+            } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}/performance(\\.xlsx)?")) {
+                performance(exchange, path);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}")) {
                 String report = STORE.read(path.substring("/api/runs/".length()));
                 if (report == null) error(exchange, 404, "Run not found.");
                 else send(exchange, 200, "application/json", report.getBytes(StandardCharsets.UTF_8));
-            } else if (method.equals("GET") && path.matches("/(|markowitz/basic/?|app\\.js|style\\.css)")) {
+            } else if (method.equals("GET") && path.matches("/(|markowitz/basic/?|app\\.js|performance-report\\.js|style\\.css)")) {
                 String name = switch (path) {
                     case "/" -> "/index.html";
                     case "/markowitz/basic", "/markowitz/basic/" -> "/markowitz-basic.html";
@@ -53,12 +57,19 @@ public final class App {
                 };
                 String type = switch (name) {
                     case "/index.html", "/markowitz-basic.html" -> "text/html";
-                    case "/app.js" -> "text/javascript";
+                    case "/app.js", "/performance-report.js" -> "text/javascript";
                     default -> "text/css";
                 };
-                try (var resource = App.class.getResourceAsStream("/web" + name)) {
-                    send(exchange, 200, type, Objects.requireNonNull(resource).readAllBytes());
+                byte[] content = webResource(name);
+                if (type.equals("text/html")) {
+                    String page = new String(content, StandardCharsets.UTF_8);
+                    String slot = "<!-- shared-performance-report -->";
+                    if (page.contains(slot)) {
+                        String layout = new String(webResource("/performance-report.html"), StandardCharsets.UTF_8);
+                        content = page.replace(slot, layout).getBytes(StandardCharsets.UTF_8);
+                    }
                 }
+                send(exchange, 200, type, content);
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
@@ -76,6 +87,56 @@ public final class App {
             error(exchange, 503, "The service could not complete the request. Try again shortly.");
         } finally {
             exchange.close();
+        }
+    }
+
+    private static byte[] webResource(String name) throws IOException {
+        try (var resource = App.class.getResourceAsStream("/web" + name)) {
+            return Objects.requireNonNull(resource).readAllBytes();
+        }
+    }
+
+    private static void performance(HttpExchange exchange, String path) throws IOException, InterruptedException {
+        String id = path.split("/")[3];
+        if (!RUN_SLOTS.tryAcquire()) {
+            error(exchange, 429, "The service is busy. Try again shortly.");
+            return;
+        }
+        try {
+            String saved = STORE.read(id);
+            if (saved == null) {
+                error(exchange, 404, "Run not found.");
+                return;
+            }
+            var report = JSON.fromJson(saved, Portfolio.Report.class);
+            var dates = report.curve().stream().map(point -> LocalDate.parse(point.date())).toList();
+            var optimized = new PerformanceAnalysis.Series("Markowitz",
+                    report.curve().stream().map(Portfolio.Point::optimized).toList());
+            var benchmark = new PerformanceAnalysis.Series("Equal weight",
+                    report.curve().stream().map(Portfolio.Point::equalWeight).toList());
+            var analysis = PerformanceAnalysis.calculate(dates, List.of(optimized, benchmark),
+                    benchmark, report.periodsPerYear());
+            if (path.endsWith(".xlsx")) {
+                var rows = report.curve().stream()
+                        .map(point -> List.<Object>of(LocalDate.parse(point.date()), point.optimized(),
+                                point.equalWeight(), point.drawdown(), point.equalDrawdown()))
+                        .toList();
+                var data = SpreadsheetWorkbook.table(
+                        new String[]{"Date", "Markowitz NAV", "Equal-weight NAV", "Markowitz drawdown",
+                                     "Equal-weight drawdown"}, rows);
+                var sheets = analysis.accounts().stream()
+                        .map(account -> SpreadsheetWorkbook.statistics(account.measures())).toList();
+                byte[] workbook = SpreadsheetWorkbook.export(
+                        new String[]{"Markowitz statistics", "Equal-weight statistics", "Test-period data"},
+                        new String[]{sheets.get(0), sheets.get(1), data});
+                exchange.getResponseHeaders().set("Content-Disposition",
+                        "attachment; filename=portoptim-" + id + ".xlsx");
+                send(exchange, 200, SpreadsheetWorkbook.MIME, workbook);
+            } else {
+                json(exchange, 200, analysis);
+            }
+        } finally {
+            RUN_SLOTS.release();
         }
     }
 

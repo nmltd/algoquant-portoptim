@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Basic Markowitz · NM FinTech</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/performance-report.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -60,20 +61,9 @@
         <div><h2>Performance report</h2><p>Run an optimization to see portfolio weights, test-period performance and drawdowns.</p></div>
       </div>
       <div id="result" hidden>
-        <section class="panel summary">
-          <div class="report-head"><div><h2>Performance report</h2><p id="details"></p></div><button id="download" type="button">Export CSV</button></div>
-          <div class="metrics" id="metrics"></div>
-        </section>
-        <section class="panel">
-          <div class="report-head chart-head"><h2 id="chart-title">Test equity</h2><button id="toggle" type="button" aria-pressed="false">Show drawdown</button></div>
-          <div class="legend"><span>Markowitz</span><span>Equal weight</span></div>
-          <svg id="chart" viewBox="0 0 690 260" role="img" aria-labelledby="chart-title"></svg>
-        </section>
-        <section class="panel"><h2>Portfolio weights</h2><div id="weights"></div></section>
-        <section class="panel"><h2>Performance statistics</h2>
-          <table><thead><tr><th scope="col">Metric</th><th scope="col">Markowitz</th><th scope="col">Equal weight</th></tr></thead><tbody id="stats"></tbody></table>
-          <ul id="notes" class="notes"></ul><p class="run-id">Run ID <code id="run-id"></code> <button id="copy" type="button">Copy ID</button></p>
-          <p class="run-id">Report URL <a id="report-link"></a> <button id="copy-report-link" type="button">Copy URL</button></p>
+        <!-- shared-performance-report -->
+        <section class="panel"><h2>Portfolio weights</h2><div id="weights"></div>
+          <ul id="notes" class="notes"></ul>
         </section>
       </div>
     </section>
