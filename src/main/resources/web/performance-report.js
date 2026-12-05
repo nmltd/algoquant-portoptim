@@ -201,6 +201,7 @@ window.PerformanceReport = (() => {
    $('analysis-status').textContent = '';
   } catch {
    if (controller.signal.aborted) return;
+   analysis = null;
    $('analysis-status').textContent = 'Detailed analysis is unavailable. The saved statistics are shown below.';
    showFallback(report.stats, report.names);
    $('fallback-measures').hidden = false;
@@ -217,6 +218,10 @@ window.PerformanceReport = (() => {
    renderComparison(analysis.accounts,
     'Maximum drawdown is shown as a signed loss. Volatility is shown as a positive value. CAGR uses elapsed calendar time.',
     analysis.periodsPerYear, result);
+   result.querySelector('#analysis-status').remove();
+  } else {
+   result.querySelector('#analysis-status').textContent =
+    'Detailed analysis was unavailable when this report was exported. This file contains the saved statistics and portfolio history.';
   }
   const chart = result.querySelector('#chart');
   result.querySelector('#chart-title').textContent = 'Test equity';
@@ -230,7 +235,7 @@ window.PerformanceReport = (() => {
   chart.after(drawdownHeading, drawdownChart);
 
   // A static snapshot includes all data and styles without depending on the live app.
-  result.querySelectorAll('.measure-tools, .comparison-hover, #history-help, #chart-values, #analysis-status, button')
+  result.querySelectorAll('.measure-tools, .comparison-hover, #history-help, #chart-values, button')
    .forEach(node => node.remove());
   result.querySelectorAll('.comparison-legend').forEach(legend => {
    const labels = report.names.map((name, i) => element('span', name, 'series-' + i));
