@@ -59,7 +59,7 @@ public final class PerformanceAnalysis {
                 sumSquares += delta * (change - mean);
             }
             peak = Math.max(peak, value);
-            drawdown = Math.max(drawdown, 1 - value / peak);
+            drawdown = Math.min(drawdown, value / peak - 1);
             previous = value;
         }
         nav.add(interval.end(), previous);

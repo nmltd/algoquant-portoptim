@@ -187,7 +187,7 @@ window.PerformanceReport = (() => {
    if (controller.signal.aborted) return;
    analysis = result;
    renderComparison(analysis.accounts,
-    'Drawdowns and volatility are positive risk magnitudes. CAGR uses elapsed calendar time. Hover or focus a bar for its value.', analysis.periodsPerYear);
+    'Maximum drawdown is shown as a signed loss. Volatility is shown as a positive value. CAGR uses elapsed calendar time. Hover or focus a bar for its value.', analysis.periodsPerYear);
    refreshMeasures();
    $('download-measures').disabled = false;
    $('analysis-status').textContent = '';

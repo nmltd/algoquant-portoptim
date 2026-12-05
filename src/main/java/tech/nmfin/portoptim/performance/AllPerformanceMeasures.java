@@ -90,8 +90,8 @@ public final class AllPerformanceMeasures {
         unavailable(g,"Dividend-adjusted profit / loss","DividendAdjustedProfitLoss",
             "Not applicable: adjusted-close input already incorporates adjustments; separate dividend cash-flow data is not supplied.");
         g = "Drawdown and exposure";
-        measure(g,"Maximum drawdown","USD","",new MaxDrawdown());
-        measure(g,"Maximum drawdown","fraction","Relative to running NAV high.",new MaxDrawdownPercentage());
+        measure(g,"Maximum drawdown magnitude","USD","Positive loss magnitude in portfolio value.",new MaxDrawdown());
+        measure(g,"Maximum drawdown magnitude","fraction","Positive loss magnitude relative to running NAV high.",new MaxDrawdownPercentage());
         measure(g,"Maximum drawdown duration","calendar days","Elapsed time, not trading sessions.",new MaxDrawdownDuration(Duration.ofDays(1)));
         for (ExposureType type : ExposureType.values()) {
             measure(g,"Maximum exposure / "+type,"USD","Library cash-flow exposure definition.",new MaxExposure(type));
