@@ -5,7 +5,8 @@ a{color:var(--teal);text-underline-offset:3px}
 header{background:var(--nav);color:#fff;border-bottom:3px solid #45bbb4}
 .header-inner{max-width:1220px;margin:auto;min-height:62px;display:flex;align-items:center;gap:18px;padding:0 28px}
 .brand{color:#fff;text-decoration:none;font-size:1.1rem;font-weight:850;letter-spacing:.06em}
-.brand span{color:#72ddd0}.product{font-size:.78rem;letter-spacing:.13em;border-left:1px solid #658192;padding-left:18px;color:#cbdee7}
+.brand span{color:#72ddd0}.product{font-size:.78rem;letter-spacing:.13em;border-left:1px solid #658192;padding-left:18px;color:#cbdee7;text-decoration:none}
+.product:hover{text-decoration:underline}
 .guide{margin-left:auto;color:#fff;font-size:.9rem}
 main{max-width:1220px;margin:auto;padding:33px 28px 45px}
 .intro{max-width:760px;margin-bottom:28px}.eyebrow{color:var(--teal);font-size:.79rem;font-weight:800;letter-spacing:.12em;margin:0 0 6px}
