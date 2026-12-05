@@ -1,7 +1,8 @@
 *
 !Dockerfile
 !deps/
-!deps/CoinbaseDailyCloseDownloader.java
+!deps/algoquant-source/
+!deps/algoquant-source/*.java
 !deps/*.jar
 !scripts/
 !scripts/*.sh
