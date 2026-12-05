@@ -74,12 +74,16 @@ footer{max-width:1220px;margin:auto;color:var(--muted);font-size:.86rem;padding:
 .performance-heading{padding:4px 0 16px}
 .performance-heading h2{font-size:clamp(1.35rem,3vw,1.9rem);margin:0 0 6px}
 .performance-heading .report-head{flex-wrap:wrap}
-.performance-heading>.measure-tools{margin:18px 0 8px}
+.report-exports{align-self:flex-start}
 .measure-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
 .report-action{display:inline-flex;align-items:center;min-height:40px;padding:5px 12px;border:1px solid #bdced8;border-radius:6px;background:#fff;font-size:.89rem;font-weight:650;text-decoration:none}
 .report-action:hover{background:#e8f7f5}
-.saved-report{align-items:center}
-.saved-report .run-id{margin:6px 0}
+.saved-report{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f7fafb}
+.saved-report .run-id{margin:0;min-width:0}
+.saved-report .measure-tools{gap:6px}
+.saved-report button,.saved-report .report-action,.measures-heading button{min-height:34px;font-size:.82rem}
+.measures-heading{align-items:center;flex-wrap:wrap}
+.measures-heading h3{margin:0}
 .hint,.paired-metric p{color:var(--muted);font-size:.85rem}
 .measure-tools input{width:min(100%,18rem)}
 .comparison-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}

@@ -164,7 +164,6 @@ window.PerformanceReport = (() => {
   $('report-created').dateTime = report.created;
   $('report-created').textContent = reportTimestamp.format(new Date(report.created));
   $('run-id').textContent = report.id;
-  $('report-link').href = report.url;
   $('new-backtest').href = report.route;
   $('download-workbook').href = report.analysisUrl + '.xlsx';
   $('pdf-report-url').textContent = 'Saved report: ' + report.url;
@@ -200,6 +199,8 @@ window.PerformanceReport = (() => {
  }
 
  function install({status, exportCsv}) {
+  const optimizerSection = $('optimizer-report-section');
+  if (optimizerSection) $('comparison-panel').before(optimizerSection);
   $('toggle').addEventListener('click', () => {
    drawdown = !drawdown;
    $('toggle').setAttribute('aria-pressed', String(drawdown));
@@ -245,8 +246,12 @@ window.PerformanceReport = (() => {
      await navigator.clipboard.writeText(current[field]);
      status(label + ' copied.');
     } catch {
-     $('report-link').focus();
-     status('Copy the run ID or use the saved report link to copy its address.');
+     if (field === 'id') {
+      $('code').select();
+      status('Copy the run ID from the field.');
+     } else {
+      status('Copy the report URL from your browser’s address bar.');
+     }
     }
    });
   }
