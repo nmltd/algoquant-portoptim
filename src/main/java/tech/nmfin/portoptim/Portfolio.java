@@ -4,7 +4,6 @@ import dev.nm.algebra.linear.matrix.doubles.matrixtype.dense.DenseMatrix;
 import dev.nm.algebra.linear.vector.doubles.dense.DenseVector;
 import dev.nm.misc.datastructure.time.LocalDateTimeInterval;
 import tech.nmfin.algoquant.model.portfoliooptimization.MarkowitzOptimizationAlgorithm;
-import tech.nmfin.algoquant.data.historicaldata.coinbase.CoinbaseDailyCloseDownloader;
 import tech.nmfin.portfoliooptimization.PortfolioOptimizationAlgorithm;
 
 import java.time.*;
@@ -28,10 +27,8 @@ final class Portfolio {
             if (days < 45 || start.isBefore(LocalDate.of(1980, 1, 1))
                     || end.isAfter(LocalDate.now(ZoneOffset.UTC).minusDays(1)))
                 throw new IllegalArgumentException("Choose a completed date range of at least 45 days.");
-            if (source.equals("yahoo") && days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
+            if (days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
                 throw new IllegalArgumentException("For a range longer than 2,500 days, start on or after January 1, 2020.");
-            if (source.equals("coinbase") && days > CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS)
-                throw new IllegalArgumentException("Coinbase permits at most " + CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS + " days per run.");
             if (!Double.isFinite(risk) || risk < .0001 || risk > 10000
                     || !Double.isFinite(trainingShare) || trainingShare < .5 || trainingShare > .85)
                 throw new IllegalArgumentException("Check risk aversion and training percentage.");
