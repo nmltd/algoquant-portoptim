@@ -8,9 +8,19 @@ const sources = {demo: 'Synthetic demo', coinbase: 'Coinbase', yahoo: 'Yahoo Fin
 let report;
 let drawdown = false;
 let busy = false;
-const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-$('end').max = yesterday;
-$('start').max = yesterday;
+const newYorkDate = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric'});
+const today = newYorkDate.formatToParts(new Date());
+const datePart = type => Number(today.find(part => part.type === type).value);
+const businessDay = new Date(Date.UTC(datePart('year'), datePart('month') - 1, datePart('day') - 1));
+while ([0, 6].includes(businessDay.getUTCDay())) businessDay.setUTCDate(businessDay.getUTCDate() - 1);
+const defaultEnd = businessDay.toISOString().slice(0, 10);
+const yahooStart = $('start').defaultValue;
+let presetStart = yahooStart;
+const symbolPresets = {yahoo: $('symbols').defaultValue, coinbase: 'BTC-USD, ETH-USD, SOL-USD'};
+const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+$('end').max = yesterdayUtc;
+$('start').max = yesterdayUtc;
+$('end').value = defaultEnd;
 
 function status(message, error = false) {
   statusLine.textContent = message;
@@ -105,8 +115,17 @@ $('retrieve').addEventListener('submit', event => {
 });
 
 $('source').addEventListener('change', () => {
-  const inputs = {demo: 'ALPHA, BETA, GAMMA', coinbase: 'BTC-USD, ETH-USD, SOL-USD', yahoo: 'SPY, TLT, GLD'};
-  $('symbols').value = inputs[$('source').value];
+  const source = $('source').value;
+  $('symbols').value = symbolPresets[source];
+  if ($('start').value === presetStart) {
+    presetStart = yahooStart;
+    if (source === 'coinbase') {
+      const end = new Date($('end').value || defaultEnd);
+      end.setUTCDate(end.getUTCDate() - 270);
+      presetStart = end.toISOString().slice(0, 10);
+    }
+    $('start').value = presetStart;
+  }
 });
 
 function show(data) {

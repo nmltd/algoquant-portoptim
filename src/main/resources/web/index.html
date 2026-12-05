@@ -3,82 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Portfolio Optimizer · NM FinTech</title>
+<title>Portfolio Optimizers · NM FinTech</title>
 <link rel="stylesheet" href="/style.css">
-<script src="/app.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="header-inner"><a class="brand" href="/">NM<span>FINTECH</span></a><span class="product">PORTFOLIO LAB</span>
-  <a class="guide" href="https://nmltd.github.io/algoquant-portoptim/">Documentation</a></div>
+  <div class="header-inner">
+    <a class="brand" href="/">NM<span>FINTECH</span></a>
+    <span class="product">PORTFOLIO LAB</span>
+    <a class="guide" href="https://nmltd.github.io/algoquant-portoptim/">Documentation</a>
+  </div>
 </header>
 <main>
   <section class="intro">
-    <p class="eyebrow">ALGOQUANT RESEARCH TOOLS</p>
-    <h1>Portfolio Optimizer</h1>
-    <p>Find a Markowitz allocation for your assets and compare its performance against equal weight on a held-out period.</p>
+    <h1>Portfolio Optimizers</h1>
+    <p>Choose an optimizer to run it on your assets or open its tutorial.</p>
   </section>
-  <div class="workspace">
-    <aside class="controls">
-      <section class="panel">
-        <h2>Run setup</h2>
-        <form id="setup">
-          <label for="source">Data source</label>
-          <select id="source" name="source">
-            <option value="demo">Synthetic demo</option>
-            <option value="yahoo">Yahoo Finance · US listings</option>
-            <option value="coinbase">Coinbase Exchange · USD pairs</option>
-          </select>
-          <label for="symbols">Assets</label>
-          <input id="symbols" name="symbols" required aria-describedby="asset-help" value="ALPHA, BETA, GAMMA">
-          <small id="asset-help">Enter 2–8 comma-separated symbols.</small>
-          <div class="fields">
-            <div><label for="start">Start date</label><input id="start" name="start" type="date" required value="2024-01-01"></div>
-            <div><label for="end">End date</label><input id="end" name="end" type="date" required value="2024-09-30"></div>
-          </div>
-          <div class="fields">
-            <div><label for="risk">Risk aversion</label><input id="risk" name="risk" type="number" min="0.0001" max="10000" step="any" required value="10"></div>
-            <div><label for="train">Training (%)</label><input id="train" name="train" type="number" min="50" max="85" required value="70"></div>
-          </div>
-          <small>The remaining observations measure out-of-sample performance.</small>
-          <button class="primary" id="run" type="submit">Run optimization</button>
-        </form>
-        <p id="status" role="status" aria-live="polite"></p>
-      </section>
-      <section class="panel saved">
-        <h2>Saved runs</h2>
-        <form id="retrieve">
-          <label for="code">Run ID</label>
-          <div class="retrieve"><input id="code" name="code" required pattern="[0-9a-fA-F\-]{36}" placeholder="Paste a run ID"><button type="submit">Open</button></div>
-        </form>
-        <ul id="history"></ul>
-      </section>
-      <a class="panel forum-link" href="https://nm.discourse.group/c/portfolio-optimization/5">Portfolio Optimization Forum</a>
-    </aside>
-    <section class="report" aria-label="Optimization report">
-      <div id="empty" class="panel empty">
-        <svg viewBox="0 0 680 235" aria-hidden="true"><path d="M2 43H678M2 91H678M2 139H678M2 187H678M2 234H678" class="grid-lines"/><path d="M15 194L110 173L172 180L237 132L295 145L359 107L413 119L464 79L526 89L603 56L664 43" class="placeholder-line"/><path d="M15 198L110 186L172 190L237 160L295 167L359 142L413 151L464 121L526 130L603 107L664 92" class="placeholder-benchmark"/></svg>
-        <div><h2>Performance report</h2><p>Run the prefilled demo to see portfolio weights, test-period performance and drawdowns.</p></div>
-      </div>
-      <div id="result" hidden>
-        <section class="panel summary">
-          <div class="report-head"><div><h2>Performance report</h2><p id="details"></p></div><button id="download" type="button">Export CSV</button></div>
-          <div class="metrics" id="metrics"></div>
-        </section>
-        <section class="panel">
-          <div class="report-head chart-head"><h2 id="chart-title">Test equity</h2><button id="toggle" type="button" aria-pressed="false">Show drawdown</button></div>
-          <div class="legend"><span>Markowitz</span><span>Equal weight</span></div>
-          <svg id="chart" viewBox="0 0 690 260" role="img" aria-labelledby="chart-title"></svg>
-        </section>
-        <section class="panel"><h2>Portfolio weights</h2><div id="weights"></div></section>
-        <section class="panel"><h2>Performance statistics</h2>
-          <table><thead><tr><th scope="col">Metric</th><th scope="col">Markowitz</th><th scope="col">Equal weight</th></tr></thead><tbody id="stats"></tbody></table>
-          <ul id="notes" class="notes"></ul><p class="run-id">Run ID <code id="run-id"></code> <button id="copy" type="button">Copy</button></p>
-        </section>
-      </div>
-    </section>
-  </div>
+  <section class="optimizer-family" aria-labelledby="markowitz">
+    <h2 id="markowitz">Markowitz</h2>
+    <ul class="optimizer-list">
+      <li class="panel">
+        <h3>Basic Markowitz</h3>
+        <p>Build a long-only portfolio using mean–variance optimization and compare its test-period performance with equal weight.</p>
+        <div class="optimizer-actions">
+          <a href="/markowitz/basic">Open optimizer</a>
+          <a href="https://nmltd.github.io/algoquant-portoptim/markowitz.html">Read tutorial</a>
+        </div>
+      </li>
+    </ul>
+  </section>
+  <section class="disclaimer" aria-labelledby="disclaimer-heading">
+    <h2 id="disclaimer-heading">Educational use only</h2>
+    <p>This site, its tools and their results are provided for educational purposes only. NM FinTech and its affiliates are not liable for losses or damages arising from use of the tools or reliance on their results. Nothing on this site constitutes an offer to sell, a solicitation to buy, or a recommendation regarding any security or financial product.</p>
+  </section>
 </main>
-<footer>NM FinTech <span>·</span> Powered by AlgoQuant</footer>
+<footer>NM FinTech · Powered by AlgoQuant</footer>
 </body>
 </html>

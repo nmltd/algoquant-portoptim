@@ -1,15 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Markowitz and report statistics · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<title>Basic Markowitz tutorial · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
 <body><main><nav aria-label="Documentation">
 <a href="index.html">Getting started</a>
 <a href="usage.html">Usage</a>
 <a href="markowitz.html" aria-current="page">Markowitz</a>
 <a href="demo.html">Demo</a>
-</nav><article><h1>Markowitz and report statistics</h1>
+</nav><article><h1>Basic Markowitz tutorial</h1>
 <p>Markowitz mean–variance optimization allocates capital according to the estimated trade-off between expected return and variance. Portfolio expected return is the weighted sum of asset means, and portfolio variance is the quadratic form <var>w</var><sup>T</sup> Σ <var>w</var> of weights and covariance.</p>
 <h2>Inputs and constraints</h2><p>The application passes the training matrix of daily simple returns to AlgoQuant’s <code>MarkowitzOptimizationAlgorithm</code>. The rows are ordered by date and columns follow the entered symbols. AlgoQuant estimates the mean vector and covariance matrix from these returns and sets the user's risk-aversion coefficient on its critical-line solver. The default solver is fully invested and long-only. A higher coefficient puts more weight on controlling variance. Because these inputs are noisy estimates, small changes to the universe or history can materially change weights.</p>
+<h2>Choose a risk-aversion value</h2>
+<p>Start at <strong>10</strong>. Try <strong>1</strong> to give estimated return more weight, or <strong>100</strong> to give variance more weight. Keep the assets, dates and training percentage fixed, then compare the weights, volatility and drawdown on the test period. These values are starting points for comparison. The effect depends on the assets and return history.</p>
+<p>The solver maximizes expected daily return minus risk aversion times daily return variance. With daily returns expressed as decimals, raising daily volatility from 1.0% to 1.2% raises the variance penalty by 4.4 basis points of expected daily return at a risk aversion of 10.</p>
 <h2>Test-period evaluation</h2><p>The split is chronological. The fitted weights remain fixed as targets throughout the test period and are reset at each observation. The benchmark always targets 1/N per asset on the same dates. Equity starts at 1 and compounds daily weighted returns. Both series exclude commissions, slippage, borrow costs and taxes. This is a single historical holdout simulation without transaction costs.</p>
 <table><thead><tr><th>Statistic</th><th>Calculation</th></tr></thead><tbody>
 <tr><td>Total return</td><td>Ending equity minus 1.</td></tr>
@@ -18,6 +21,9 @@
 <tr><td>Sharpe ratio</td><td>Annualized arithmetic mean test return divided by annualized volatility, using a zero risk-free rate. Unavailable at effectively zero volatility.</td></tr>
 <tr><td>Maximum drawdown</td><td>Most negative percentage decline in equity from a previous running peak.</td></tr>
 </tbody></table>
-<p>Annualization uses 252 observations per year for Yahoo and 365 for Coinbase and synthetic daily series.</p>
+<p>Annualization uses 252 observations per year for Yahoo and 365 for Coinbase.</p>
 <p>Markowitz, H. (1952). Portfolio Selection. <cite>The Journal of Finance</cite> 7(1), 77–91. <a href="https://doi.org/10.2307/2975974">Paper</a></p>
+<h2>Run the optimizer</h2>
+<p>Open <a href="https://portoptim.nmfin.tech/markowitz/basic">Basic Markowitz</a>, choose a data source and assets, then set the date range, risk aversion and training percentage. The report compares the fitted portfolio with equal weight on the held-out period.</p>
+<p>Follow the <a href="demo.html">Magnificent Seven walkthrough</a> for a complete example or see the <a href="usage.html">usage guide</a> for data sources and saved runs.</p>
 </article></main></body></html>

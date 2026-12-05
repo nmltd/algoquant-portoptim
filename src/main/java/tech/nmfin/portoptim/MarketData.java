@@ -12,7 +12,6 @@ final class MarketData {
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
     static List<NavigableMap<LocalDate, Double>> load(Portfolio.Request run) throws Exception {
-        if (run.source().equals("demo")) return demo(run);
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var tasks = run.symbols().stream().map(symbol -> pool.submit(() -> fetch(run, symbol))).toList();
             var result = new ArrayList<NavigableMap<LocalDate, Double>>();
@@ -37,7 +36,7 @@ final class MarketData {
             };
         } catch (IOException | RuntimeException ex) {
             throw new IllegalArgumentException("Could not download " + symbol + " from " + run.source()
-                    + ". Check the symbol and date range or try the demo.");
+                    + ". Check the symbol and date range, then retry.");
         }
     }
 
@@ -79,23 +78,5 @@ final class MarketData {
         if (date.isBefore(run.start()) || date.isAfter(run.end()) || element.isJsonNull()) return;
         double price = element.getAsDouble();
         if (Double.isFinite(price) && price > 0) result.put(date, price);
-    }
-
-    private static List<NavigableMap<LocalDate, Double>> demo(Portfolio.Request run) {
-        var result = new ArrayList<NavigableMap<LocalDate, Double>>();
-        for (String symbol : run.symbols()) {
-            int seed = symbol.hashCode();
-            var independent = new Random(seed);
-            var common = new Random(9045);
-            var prices = new TreeMap<LocalDate, Double>();
-            double close = 100;
-            for (LocalDate date = run.start(); !date.isAfter(run.end()); date = date.plusDays(1)) {
-                double drift = .00015 + Math.floorMod(seed, 400) / 1e6;
-                close *= Math.exp(drift + .005 * common.nextGaussian() + .009 * independent.nextGaussian());
-                prices.put(date, close);
-            }
-            result.add(prices);
-        }
-        return result;
     }
 }
