@@ -18,7 +18,7 @@ Open http://localhost:3000 and select **Run optimization** to try the prefilled 
 
 ## Documentation
 
-The wiki source is in [docs](docs/index.html). It includes a [walkthrough](docs/demo.html), [algorithm and statistics reference](docs/markowitz.html), [market data and saved runs](docs/usage.html), and [Google Cloud setup](docs/deployment.html). The intended public wiki URL is https://nmltd.github.io/algoquant-portoptim-docs/.
+The wiki source is in [docs](docs/index.html). It includes a [walkthrough](docs/demo.html), [algorithm and statistics reference](docs/markowitz.html), and [market data and saved runs](docs/usage.html). Read the [public wiki](https://nmltd.github.io/algoquant-portoptim/).
 
 ## Report storage
 
