@@ -36,7 +36,7 @@
             <div><label for="end">End date</label><input id="end" name="end" type="date" required></div>
           </div>
           <div class="fields">
-            <div><label for="risk">Risk aversion</label><input id="risk" name="risk" type="number" min="0.0001" max="10000" step="any" required value="10"></div>
+            <div><label for="risk">Risk aversion</label><input id="risk" name="risk" type="number" min="0.0001" max="10000" step="any" required value="10" aria-describedby="risk-help"><small id="risk-help">Start at 10. Try 1 to favor return or 100 to favor lower volatility.</small></div>
             <div><label for="train">Training (%)</label><input id="train" name="train" type="number" min="50" max="85" required value="70"></div>
           </div>
           <small>The remaining observations measure out-of-sample performance.</small>
