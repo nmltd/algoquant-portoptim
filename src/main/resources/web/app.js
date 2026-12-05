@@ -53,17 +53,45 @@ function renderHistory() {
     const item = element('li');
     const button = element('button', entry.label);
     button.type = 'button';
+    if (entry.created) {
+      const timestamp = new Date(entry.created);
+      if (Number.isFinite(timestamp.getTime())) {
+        const label = timestamp.toISOString().replace('T', ' ').replace('Z', ' UTC');
+        const time = element('time', label);
+        time.dateTime = entry.created;
+        button.append(time);
+      }
+    }
     button.addEventListener('click', () => openRun(entry.id));
     item.append(button);
     return item;
   }));
 }
 
-function remember(run) {
-  const label = run.request.symbols.join(', ') + ' · ' + run.created.slice(0, 10);
-  const items = [{id: run.id, label}, ...localHistory().filter(entry => entry.id !== run.id)].slice(0, 8);
+function historyEntry(run) {
+  return {id: run.id, label: run.request.symbols.join(', '), created: run.created};
+}
+
+function saveHistory(items) {
   try { localStorage.setItem('portoptim-history', JSON.stringify(items)); } catch { /* ID is still displayed. */ }
   renderHistory();
+}
+
+function remember(run) {
+  const items = [historyEntry(run), ...localHistory().filter(entry => entry.id !== run.id)].slice(0, 8);
+  saveHistory(items);
+}
+
+async function restoreHistoryTimestamps() {
+  const legacy = localHistory().filter(entry => !entry.created && runIdPattern.test(entry.id));
+  if (!legacy.length) return;
+  const reports = await Promise.allSettled(legacy.map(entry => api('/api/runs/' + encodeURIComponent(entry.id))));
+  const updates = new Map();
+  for (const result of reports) {
+    if (result.status === 'fulfilled' && result.value.created)
+      updates.set(result.value.id, historyEntry(result.value));
+  }
+  if (updates.size) saveHistory(localHistory().map(entry => entry.created ? entry : (updates.get(entry.id) ?? entry)));
 }
 
 function setBusy(value) {
@@ -268,3 +296,4 @@ $('download').addEventListener('click', () => {
 renderHistory();
 const linkedRun = new URLSearchParams(window.location.search).get('run');
 if (linkedRun !== null) openRun(linkedRun);
+restoreHistoryTimestamps();
