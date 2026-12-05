@@ -15,9 +15,7 @@ const businessDay = new Date(Date.UTC(datePart('year'), datePart('month') - 1, d
 while ([0, 6].includes(businessDay.getUTCDay())) businessDay.setUTCDate(businessDay.getUTCDate() - 1);
 const defaultEnd = businessDay.toISOString().slice(0, 10);
 const yahooStart = $('start').defaultValue;
-const coinbaseStart = new Date(businessDay);
-coinbaseStart.setUTCDate(coinbaseStart.getUTCDate() - 270);
-const defaultStarts = {yahoo: yahooStart, coinbase: coinbaseStart.toISOString().slice(0, 10)};
+let presetStart = yahooStart;
 const symbolPresets = {yahoo: $('symbols').defaultValue, coinbase: 'BTC-USD, ETH-USD, SOL-USD'};
 const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 $('end').max = yesterdayUtc;
@@ -119,8 +117,15 @@ $('retrieve').addEventListener('submit', event => {
 $('source').addEventListener('change', () => {
   const source = $('source').value;
   $('symbols').value = symbolPresets[source];
-  if ($('end').value === defaultEnd && Object.values(defaultStarts).includes($('start').value))
-    $('start').value = defaultStarts[source];
+  if ($('start').value === presetStart) {
+    presetStart = yahooStart;
+    if (source === 'coinbase') {
+      const end = new Date($('end').value || defaultEnd);
+      end.setUTCDate(end.getUTCDate() - 270);
+      presetStart = end.toISOString().slice(0, 10);
+    }
+    $('start').value = presetStart;
+  }
 });
 
 function show(data) {
