@@ -45,10 +45,14 @@ public final class App {
                 String report = STORE.read(path.substring("/api/runs/".length()));
                 if (report == null) error(exchange, 404, "Run not found.");
                 else send(exchange, 200, "application/json", report.getBytes(StandardCharsets.UTF_8));
-            } else if (method.equals("GET") && path.matches("/(|app\\.js|style\\.css)")) {
-                String name = path.equals("/") ? "/index.html" : path;
+            } else if (method.equals("GET") && path.matches("/(|markowitz/basic/?|app\\.js|style\\.css)")) {
+                String name = switch (path) {
+                    case "/" -> "/index.html";
+                    case "/markowitz/basic", "/markowitz/basic/" -> "/markowitz-basic.html";
+                    default -> path;
+                };
                 String type = switch (name) {
-                    case "/index.html" -> "text/html";
+                    case "/index.html", "/markowitz-basic.html" -> "text/html";
                     case "/app.js" -> "text/javascript";
                     default -> "text/css";
                 };

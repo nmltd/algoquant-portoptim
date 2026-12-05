@@ -14,7 +14,7 @@ Use a JDK 21, GitHub CLI with read access to the AlgoQuant release, curl and a v
 
 The dependency script also fetches the Coinbase cache sources from a pinned AlgoQuant commit. They are compiled alongside the app until a published AlgoQuant distribution includes it.
 
-Open http://localhost:3000 and select **Run optimization** to run the prefilled Magnificent Seven example. Set `PORT` to change the listening port. Local JSON reports are saved under `runs/` by default. Set `RUN_DIR` to use a different directory.
+Open http://localhost:3000, choose **Basic Markowitz**, and select **Run optimization** to run the prefilled Magnificent Seven example. Set `PORT` to change the listening port. Local JSON reports are saved under `runs/` by default. Set `RUN_DIR` to use a different directory.
 
 ## Documentation
 
