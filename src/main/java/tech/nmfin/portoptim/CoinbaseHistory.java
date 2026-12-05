@@ -7,23 +7,32 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 import tech.nmfin.algoquant.data.historicaldata.coinbase.CoinbaseDailyCloseDownloader;
 
 final class CoinbaseHistory {
-    private final CoinbaseDailyCloseDownloader downloader;
+    private final Supplier<CoinbaseDailyCloseDownloader> downloaders;
     private final CloudObjects objects;
 
     CoinbaseHistory() {
-        String bucket = System.getenv("RUN_BUCKET");
+        this(System.getenv("RUN_BUCKET"));
+    }
+
+    private CoinbaseHistory(String bucket) {
         String defaultDirectory = bucket == null ? "data" : "/tmp/portoptim-cache";
-        downloader = new CoinbaseDailyCloseDownloader(
-                System.getenv().getOrDefault("COINBASE_CACHE_DIR", defaultDirectory));
+        String directory = System.getenv().getOrDefault("COINBASE_CACHE_DIR", defaultDirectory);
+        downloaders = () -> new CoinbaseDailyCloseDownloader(directory);
         objects = bucket == null ? null : new CloudObjects(bucket);
+    }
+
+    CoinbaseHistory(Supplier<CoinbaseDailyCloseDownloader> downloaders) {
+        this.downloaders = downloaders;
+        objects = null;
     }
 
     NavigableMap<LocalDate, Double> download(String symbol, LocalDate start, LocalDate end)
             throws IOException, InterruptedException {
-        if (objects == null) return downloader.download(symbol, start, end);
+        if (objects == null) return downloadFromDiskOrProvider(symbol, start, end);
 
         String key = "market-data/coinbase/v1/" + symbol + "/" + start + "_" + end + ".json";
         try {
@@ -39,7 +48,7 @@ final class CoinbaseHistory {
             System.err.println("Coinbase history cache read failed: " + ex.getMessage());
         }
 
-        var prices = downloader.download(symbol, start, end);
+        var prices = downloadFromDiskOrProvider(symbol, start, end);
         if (prices.size() == ChronoUnit.DAYS.between(start, end) + 1) {
             var json = new JsonObject();
             prices.forEach((date, price) -> json.addProperty(date.toString(), price));
@@ -52,6 +61,13 @@ final class CoinbaseHistory {
             }
         }
         return prices;
+    }
+
+    private NavigableMap<LocalDate, Double> downloadFromDiskOrProvider(String symbol, LocalDate start, LocalDate end)
+            throws IOException {
+        // The disk factory holds its monitor across provider I/O. Keep each request's
+        // monitor local and share the on-disk files, which the factory publishes atomically.
+        return downloaders.get().download(symbol, start, end);
     }
 
     private static NavigableMap<LocalDate, Double> decode(String stored, LocalDate start, LocalDate end) {
