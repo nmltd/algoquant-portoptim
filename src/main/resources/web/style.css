@@ -63,3 +63,7 @@ footer{max-width:1220px;margin:auto;color:var(--muted);font-size:.86rem;padding:
 .optimizer-list h3{margin:0;font-size:1.1rem}
 .optimizer-list p{margin:8px 0 16px;color:var(--muted)}
 .optimizer-actions{display:flex;flex-wrap:wrap;gap:12px 24px;font-weight:650}
+
+.disclaimer{max-width:760px;margin-top:32px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.disclaimer h2{color:var(--ink);font-size:1rem;margin-bottom:6px}
+.disclaimer p{margin:0}
