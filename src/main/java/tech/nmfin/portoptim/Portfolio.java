@@ -4,7 +4,6 @@ import dev.nm.algebra.linear.matrix.doubles.matrixtype.dense.DenseMatrix;
 import dev.nm.algebra.linear.vector.doubles.dense.DenseVector;
 import dev.nm.misc.datastructure.time.LocalDateTimeInterval;
 import tech.nmfin.algoquant.model.portfoliooptimization.MarkowitzOptimizationAlgorithm;
-import tech.nmfin.algoquant.data.historicaldata.coinbase.CoinbaseDailyCloseDownloader;
 import tech.nmfin.portfoliooptimization.PortfolioOptimizationAlgorithm;
 
 import java.time.*;
@@ -28,10 +27,8 @@ final class Portfolio {
             if (days < 45 || start.isBefore(LocalDate.of(1980, 1, 1))
                     || end.isAfter(LocalDate.now(ZoneOffset.UTC).minusDays(1)))
                 throw new IllegalArgumentException("Choose a completed date range of at least 45 days.");
-            if (source.equals("yahoo") && days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
+            if (days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
                 throw new IllegalArgumentException("For a range longer than 2,500 days, start on or after January 1, 2020.");
-            if (source.equals("coinbase") && days > CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS)
-                throw new IllegalArgumentException("Coinbase permits at most " + CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS + " days per run.");
             if (!Double.isFinite(risk) || risk < .0001 || risk > 10000
                     || !Double.isFinite(trainingShare) || trainingShare < .5 || trainingShare > .85)
                 throw new IllegalArgumentException("Check risk aversion and training percentage.");
@@ -47,9 +44,7 @@ final class Portfolio {
     static Report run(Request request) throws Exception {
         request.validate();
         var prices = MarketData.load(request);
-        var dates = new ArrayList<>(prices.getFirst().keySet());
-        for (var series : prices) dates.retainAll(series.keySet());
-        Collections.sort(dates);
+        var dates = commonDates(request, prices);
         int n = prices.size();
         int count = dates.size() - 1;
         if (count < 40) throw new IllegalArgumentException("Fewer than 40 usable returns on common dates.");
@@ -102,6 +97,25 @@ final class Portfolio {
                 "Markowitz mean–variance", periods, split, count - split, dates.getFirst().toString(),
                 dates.get(split).toString(), dates.getLast().toString(), weights,
                 strategy.stats(), benchmark.stats(), curve, notes);
+    }
+
+    static List<LocalDate> commonDates(Request request, List<NavigableMap<LocalDate, Double>> prices) {
+        var common = new TreeSet<>(prices.getFirst().keySet());
+        for (var series : prices) common.retainAll(series.keySet());
+        if (request.source().equals("coinbase") && !common.isEmpty()) {
+            LocalDate expected = common.getFirst();
+            for (LocalDate date : common) {
+                if (!date.equals(expected)) throw incompleteCoinbaseHistory(expected);
+                expected = expected.plusDays(1);
+            }
+            if (!expected.isAfter(request.end())) throw incompleteCoinbaseHistory(expected);
+        }
+        return new ArrayList<>(common);
+    }
+
+    private static IllegalArgumentException incompleteCoinbaseHistory(LocalDate missing) {
+        return new IllegalArgumentException("Coinbase history is incomplete. No common daily close on "
+                + missing + ". Retry or choose a continuous date range.");
     }
 
     private static final class Performance {

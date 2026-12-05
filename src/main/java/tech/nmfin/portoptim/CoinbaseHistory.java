@@ -32,6 +32,22 @@ final class CoinbaseHistory {
 
     NavigableMap<LocalDate, Double> download(String symbol, LocalDate start, LocalDate end)
             throws IOException, InterruptedException {
+        if (end.isBefore(start)) throw new IllegalArgumentException("Coinbase end date must be on or after the start date.");
+        LocalDate chunkEnd = start.plusDays(CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS);
+        if (!chunkEnd.isBefore(end)) return downloadChunk(symbol, start, end);
+
+        var prices = new TreeMap<LocalDate, Double>();
+        // Anchor chunks to the requested start so a later end date reuses completed chunks.
+        for (LocalDate chunkStart = start; !chunkStart.isAfter(end); chunkStart = chunkEnd.plusDays(1)) {
+            chunkEnd = chunkStart.plusDays(CoinbaseDailyCloseDownloader.MAX_DATE_SPAN_DAYS);
+            if (chunkEnd.isAfter(end)) chunkEnd = end;
+            prices.putAll(downloadChunk(symbol, chunkStart, chunkEnd));
+        }
+        return prices;
+    }
+
+    private NavigableMap<LocalDate, Double> downloadChunk(String symbol, LocalDate start, LocalDate end)
+            throws IOException, InterruptedException {
         if (objects == null) return downloadFromDiskOrProvider(symbol, start, end);
 
         String key = "market-data/coinbase/v1/" + symbol + "/" + start + "_" + end + ".json";
