@@ -47,7 +47,7 @@ describe('Basic Markowitz page', () => {
     expect(screen.getByText('Report saved')).toBeTruthy();
     expect(byId('report-title').textContent).toBe('Basic Markowitz · AAPL, MSFT');
     expect(byId('details').textContent).toContain('tested on the next 29 returns to 31 Jan 2024');
-    expect(within(byId('weights')).getByText('60%')).toBeTruthy();
+    expect(within(byId('weights')).getByText('60.00%')).toBeTruthy();
     expect(window.location.search).toBe('?run=' + RUN_ID);
     expect(JSON.parse(localStorage.getItem('portoptim-history')!)[0]).toMatchObject({id: RUN_ID, label: 'AAPL, MSFT'});
 
@@ -58,6 +58,8 @@ describe('Basic Markowitz page', () => {
     expect(tiles[0].querySelector('.delta')!.className).toContain('good');
     expect(tiles[0].querySelector('.delta')!.textContent).toContain('+14.50 pp');
     expect(tiles[2].querySelector('.delta')!.className).toContain('bad');
+    // The arrow follows the sign of the difference; the colour says whether that is good.
+    expect(tiles[2].querySelector('.delta')!.textContent).toContain('▲ +');
 
     await waitFor(() => expect(byId('analysis-status').textContent).toBe(''));
     expect(byId('comparison-charts').querySelectorAll('.comparison-chart')).toHaveLength(4);

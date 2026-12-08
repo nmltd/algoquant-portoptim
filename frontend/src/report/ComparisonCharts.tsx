@@ -14,7 +14,7 @@ function chartSpecs(accounts: Account[], periodsPerYear: number): ChartSpec[] {
   const measure = (label: string, sourceClass: string): Row => [label, ...accounts.map(a => metric(a, sourceClass))];
   return [
     {title: 'Return', icon: 'trendUp', note: 'Higher is better', unit: 'fraction',
-      rows: [stat('Total return', 'totalReturn'), stat('Annualized return', 'cagr')]},
+      rows: [stat('Total return', 'totalReturn'), stat('CAGR (calendar time)', 'cagr')]},
     {title: 'Risk', icon: 'risk', note: 'Closer to zero is better', unit: 'fraction',
       rows: [stat('Max drawdown', 'maxDrawdown'), stat('Volatility', 'annualizedVolatility')]},
     {title: 'Risk-adjusted return', icon: 'gauge', note: 'Higher is better', unit: 'ratio',

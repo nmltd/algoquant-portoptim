@@ -2,6 +2,7 @@ import {useId, useRef, useState, type KeyboardEvent, type PointerEvent} from 're
 import {SectionCard} from '../components/Card';
 import {day, month, pct, seriesColors, shortDay} from '../lib/format';
 import type {ReportPoint, ReportView} from '../types';
+import {rangeTicks, stepDecimals} from './scale';
 import {moveWindow, PLOT_BOTTOM, PLOT_LEFT, PLOT_TOP, PLOT_WIDTH, pointAt, timelineScale, VIEW_HEIGHT, VIEW_WIDTH,
   type HistoryAction, type TimelineField} from './timeline';
 
@@ -14,7 +15,9 @@ const fieldText = {
   drawdown: {title: 'Drawdown', subtitle: 'Decline from the previous high'}
 };
 
-const axisValue = (field: TimelineField, value: number) => field === 'nav' ? '$' + value.toFixed(2) : (value * 100).toFixed(1) + '%';
+/** An axis label with `places` decimals in the value's own scale; drawdown is a fraction shown as a percentage. */
+const axisValue = (field: TimelineField, value: number, places: number) =>
+  (field === 'nav' ? '$' + value.toFixed(Math.max(2, places)) : (value * 100).toFixed(Math.max(0, places - 2)) + '%').replace('-', '−');
 const pointValue = (field: TimelineField, value: number) => field === 'nav' ? '$' + value.toFixed(3) : pct(value);
 const lineColor = (field: TimelineField, series: number) =>
   field === 'drawdown' && series === 0 ? DRAWDOWN_COLOR : seriesColors[series % seriesColors.length];
@@ -45,7 +48,8 @@ interface PlotProps {
 export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
   const gradient = 'fill' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const {min, max, x, y} = timelineScale(points, field);
-  const ticks = [0, 1, 2, 3, 4].map(i => min + (max - min) * i / 4);
+  const ticks = rangeTicks(min, max);
+  const places = stepDecimals(ticks.length > 1 ? ticks[1] - ticks[0] : 1);
   const baseline = field === 'nav' ? 1 : 0;
   const line = (series: number) => points.map((point, k) => x(k) + ',' + y(point[field][series])).join(' ');
   const floor = field === 'nav' ? y(min) : y(Math.min(max, 0));
@@ -64,7 +68,7 @@ export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
     </defs>
     {ticks.map((tick, i) => <g key={i}>
       <line x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={y(tick)} y2={y(tick)} className="grid-lines"/>
-      <text x={PLOT_LEFT - 10} y={y(tick) + 4} textAnchor="end" className="axis">{axisValue(field, tick)}</text>
+      <text x={PLOT_LEFT - 10} y={y(tick) + 4} textAnchor="end" className="axis">{axisValue(field, tick, places)}</text>
     </g>)}
     {baseline >= min && baseline <= max &&
       <line x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={y(baseline)} y2={y(baseline)} className="baseline"/>}

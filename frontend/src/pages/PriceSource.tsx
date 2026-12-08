@@ -126,8 +126,14 @@ export function PriceSource(props: Props) {
         <option value="coinbase">Coinbase · crypto in USD</option>
       </select>
       <label htmlFor="symbols">Assets</label>
-      <input id="symbols" name="symbols" required aria-describedby="asset-help" value={props.symbols}
-        onChange={event => props.onSymbols(event.target.value)}/>
+      {/* Two lines, so a full list of tickers is visible without scrolling sideways. Enter still runs the form. */}
+      <textarea id="symbols" name="symbols" rows={2} required aria-describedby="asset-help" value={props.symbols}
+        onChange={event => props.onSymbols(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}/>
       <small id="asset-help">2–8 tickers, comma-separated</small>
     </>}
 

@@ -18,6 +18,22 @@ export function niceTicks(low: number, high: number, target = 4, room = 0.12): n
   return ticks;
 }
 
+/**
+ * Round, evenly spaced axis values inside low..high, for a line chart whose axis need not start at zero:
+ * 0.78..1.73 gives 0.8, 1.0, 1.2, 1.4, 1.6.
+ */
+export function rangeTicks(low: number, high: number, target = 5): number[] {
+  const span = high - low;
+  if (!(span > 0)) return [low];
+  const raw = span / target;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / power;
+  const step = (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10) * power;
+  const ticks = [];
+  for (let i = Math.ceil(low / step - 1e-9); i <= Math.floor(high / step + 1e-9); i++) ticks.push(Number((i * step).toFixed(10)));
+  return ticks;
+}
+
 /** The fewest decimal places that print a tick step exactly, e.g. 0.25 needs two. */
 export function stepDecimals(step: number): number {
   for (let places = 0; places < 8; places++)
