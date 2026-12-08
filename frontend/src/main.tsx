@@ -1,5 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {ErrorBoundary} from './components/ErrorBoundary';
 import {useLocation} from './lib/router';
 import {pageFor} from './routes';
 import './style.css';
@@ -7,7 +8,7 @@ import './style.css';
 function App() {
   const {path, visit} = useLocation();
   const Page = pageFor(path);
-  return <Page key={visit}/>;
+  return <ErrorBoundary key={visit}><Page/></ErrorBoundary>;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);
