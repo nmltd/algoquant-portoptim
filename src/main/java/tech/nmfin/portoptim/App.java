@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.zip.GZIPOutputStream;
 
 public final class App {
     private static final Gson JSON = new GsonBuilder().serializeNulls()
@@ -253,8 +254,32 @@ public final class App {
         json(exchange, status, Map.of("error", message));
     }
 
+    /** Whether the browser's Accept-Encoding header lists gzip without ruling it out with q=0. */
+    private static boolean acceptsGzip(HttpExchange exchange) {
+        for (String header : exchange.getRequestHeaders().getOrDefault("Accept-Encoding", List.of())) {
+            for (String coding : header.toLowerCase(Locale.ROOT).replace(" ", "").split(",")) {
+                if (coding.equals("gzip") || coding.startsWith("gzip;")) return !coding.matches("gzip;q=0(\\.0*)?");
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sends a response, compressed when the browser accepts gzip. A run with its analysis is about 200 kB of
+     * JSON and the page's script about 300 kB; both shrink to a fraction, which is most of the wait on a slow
+     * or distant connection. Workbooks are already compressed and small bodies are not worth it.
+     */
     private static void send(HttpExchange exchange, int status, String type, byte[] body) throws IOException {
         exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
+        exchange.getResponseHeaders().add("Vary", "Accept-Encoding");
+        if (body.length >= 1024 && !type.equals(SpreadsheetWorkbook.MIME) && acceptsGzip(exchange)) {
+            var packed = new ByteArrayOutputStream(body.length / 4);
+            try (var gzip = new GZIPOutputStream(packed)) {
+                gzip.write(body);
+            }
+            body = packed.toByteArray();
+            exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+        }
         exchange.sendResponseHeaders(status, body.length);
         exchange.getResponseBody().write(body);
     }
