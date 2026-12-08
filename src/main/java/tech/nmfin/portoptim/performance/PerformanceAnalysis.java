@@ -7,12 +7,12 @@ import tech.nmfin.algoquant.execution.performance.measure.BenchmarkLookup;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /** Analyzes aligned account values, independently of how the portfolio weights were chosen. */
 public final class PerformanceAnalysis {
     public record Series(String name, List<Double> nav) {}
+    /** {@code cagr} is the total return compounded to one year of {@code periodsPerYear} periods. */
     public record Headline(double totalReturn, Double cagr, double maxDrawdown,
                            double annualizedVolatility, Double sharpe, double finalNav, double pnl) {}
     public record Account(String name, String valueUnit, Headline stats,
@@ -73,9 +73,10 @@ public final class PerformanceAnalysis {
         }
 
         double volatility = Math.sqrt(sumSquares / (returns.length - 1) * periodsPerYear);
-        long days = ChronoUnit.DAYS.between(dates.getFirst(), dates.getLast());
+        // Annualized over periods, as the volatility and Sharpe ratio beside it are and as the run's own
+        // statistics are (Portfolio.Stats). Elapsed calendar days gave a slightly different figure.
         var stats = new Headline(previous / initial - 1,
-                Math.pow(previous / initial, 365.2425 / days) - 1, drawdown,
+                Math.pow(previous / initial, (double) periodsPerYear / returns.length) - 1, drawdown,
                 volatility, volatility > 1e-12 ? mean * periodsPerYear / volatility : null,
                 previous, previous - initial);
         return new Account(series.name(), "NAV units", stats, List.copyOf(measures.metrics));
