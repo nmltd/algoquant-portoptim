@@ -111,8 +111,9 @@ describe('Basic Markowitz page', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Collapse all'}));
     expect(groups().some(group => group.open)).toBe(false);
 
-    // Calmar is not applicable for both accounts: one combined note, not one per account.
-    expect(within(byId('library-measures')).getAllByText('Markowitz and Equal weight: not applicable.')).toHaveLength(1);
+    // Calmar is N/A for both accounts: the reason is shown once, and the N/A cells are not repeated in words.
+    expect(within(byId('library-measures')).getAllByText('Needs a full year.')).toHaveLength(1);
+    expect(within(byId('library-measures')).queryByText(/not applicable/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Filter performance measures'), {target: {value: 'sortino'}});
     expect(byId('measure-count').textContent).toBe('1 of 4 measures match.');
