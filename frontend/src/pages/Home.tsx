@@ -1,0 +1,60 @@
+import {DOCS_URL, Disclaimer, Layout, PageHeader} from '../components/Layout';
+import {Icon, type IconName} from '../components/Icon';
+import {Link} from '../lib/router';
+
+interface Optimizer {
+  name: string;
+  description: string;
+  href: string;
+  tutorial: string;
+  tags: string[];
+}
+
+// Add an entry here when a new optimizer page is added to routes.tsx.
+const families: {id: string; name: string; optimizers: Optimizer[]}[] = [{
+  id: 'markowitz', name: 'Markowitz', optimizers: [{
+    name: 'Basic Markowitz',
+    description: 'Long-only mean–variance weights, tested out of sample against an equal-weight portfolio.',
+    href: '/markowitz/basic',
+    tutorial: DOCS_URL + 'markowitz.html',
+    tags: ['Mean–variance', 'Stocks, crypto or your own file']
+  }]
+}];
+
+const steps: {icon: IconName; title: string; text: string}[] = [
+  {icon: 'database', title: 'Choose data', text: 'Yahoo Finance, Coinbase, or your own CSV or Excel file.'},
+  {icon: 'sliders', title: 'Fit weights', text: 'The optimizer learns an allocation from the earlier prices.'},
+  {icon: 'performance', title: 'Test out of sample', text: 'Weights are tested on later prices against equal weight.'}
+];
+
+export function Home() {
+  return <Layout title="Portfolio Optimizers · NM FinTech" guide={{href: DOCS_URL, label: 'Documentation'}}>
+    <PageHeader icon="layers" title="Portfolio Optimizers" tag="Portfolio Lab">
+      Build a portfolio, test it out of sample, and compare it with a benchmark.
+    </PageHeader>
+    <ol className="steps">
+      {steps.map((step, i) => <li key={step.title} className="card step">
+        <span className="step-icon"><Icon name={step.icon}/></span>
+        <div><p className="step-number">Step {i + 1}</p><h2>{step.title}</h2><p>{step.text}</p></div>
+      </li>)}
+    </ol>
+    {families.map(family => <section key={family.id} className="optimizer-family" aria-labelledby={family.id}>
+      <h2 id={family.id} className="section-label">{family.name}</h2>
+      <ul className="optimizer-list">
+        {family.optimizers.map(optimizer => <li key={optimizer.href} className="card optimizer">
+          <span className="page-icon"><Icon name="allocation"/></span>
+          <div>
+            <h3>{optimizer.name}</h3>
+            <p>{optimizer.description}</p>
+            <ul className="tags">{optimizer.tags.map(tag => <li key={tag} className="tag subtle">{tag}</li>)}</ul>
+            <div className="optimizer-actions">
+              <Link className="btn primary" href={optimizer.href}>Open optimizer</Link>
+              <a className="btn" href={optimizer.tutorial}><Icon name="book"/>Read tutorial</a>
+            </div>
+          </div>
+        </li>)}
+      </ul>
+    </section>)}
+    <Disclaimer/>
+  </Layout>;
+}

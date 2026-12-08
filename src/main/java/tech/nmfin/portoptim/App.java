@@ -19,6 +19,10 @@ public final class App {
     private static final String CONTENT_SECURITY_POLICY =
             "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"
             + ("1".equals(System.getenv("PORTOPTIM_EMBED_PREVIEW")) ? "" : "; frame-ancestors 'none'");
+    /** Paths of pages rendered by the React app. Keep in step with frontend/src/routes.tsx. */
+    private static final String PAGES = "/|/markowitz/basic/?";
+    /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
+    private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css)";
     private static final RunStore STORE = new RunStore();
     private static final Semaphore RUN_SLOTS = new Semaphore(3);
 
@@ -49,25 +53,19 @@ public final class App {
                 String report = STORE.read(path.substring("/api/runs/".length()));
                 if (report == null) error(exchange, 404, "Run not found.");
                 else send(exchange, 200, "application/json", report.getBytes(StandardCharsets.UTF_8));
-            } else if (method.equals("GET") && path.matches("/(|markowitz/basic/?|app\\.js|performance-report\\.js|style\\.css)")) {
-                String name = switch (path) {
-                    case "/" -> "/index.html";
-                    case "/markowitz/basic", "/markowitz/basic/" -> "/markowitz-basic.html";
-                    default -> path;
-                };
-                String type = switch (name) {
-                    case "/index.html", "/markowitz-basic.html" -> "text/html";
-                    case "/app.js", "/performance-report.js" -> "text/javascript";
-                    default -> "text/css";
-                };
-                byte[] content = webResource(name);
-                if (type.equals("text/html")) {
-                    String page = new String(content, StandardCharsets.UTF_8);
-                    page = insertWebFragment(page, "<!-- shared-performance-report -->", "/performance-report.html");
-                    page = insertWebFragment(page, "<!-- shared-disclaimer -->", "/disclaimer.html");
-                    content = page.getBytes(StandardCharsets.UTF_8);
+            } else if (method.equals("GET") && path.matches(PAGES)) {
+                // The React app picks the page from the path. Revalidate so a deploy's new asset names load.
+                exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+                send(exchange, 200, "text/html", webResource("/index.html"));
+            } else if (method.equals("GET") && path.matches(ASSETS)) {
+                byte[] content = optionalWebResource(path);
+                if (content == null) {
+                    error(exchange, 404, "Page not found.");
+                } else {
+                    // Vite puts a content hash in each asset name, so a name never changes meaning.
+                    exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
+                    send(exchange, 200, path.endsWith(".js") ? "text/javascript" : "text/css", content);
                 }
-                send(exchange, 200, type, content);
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
@@ -88,14 +86,14 @@ public final class App {
         }
     }
 
-    private static String insertWebFragment(String page, String slot, String resource) throws IOException {
-        if (!page.contains(slot)) return page;
-        return page.replace(slot, new String(webResource(resource), StandardCharsets.UTF_8));
+    private static byte[] webResource(String name) throws IOException {
+        return Objects.requireNonNull(optionalWebResource(name));
     }
 
-    private static byte[] webResource(String name) throws IOException {
+    /** A file of the built frontend (frontend/dist, copied to /web on the classpath), or null if absent. */
+    private static byte[] optionalWebResource(String name) throws IOException {
         try (var resource = App.class.getResourceAsStream("/web" + name)) {
-            return Objects.requireNonNull(resource).readAllBytes();
+            return resource == null ? null : resource.readAllBytes();
         }
     }
 
