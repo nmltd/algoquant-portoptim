@@ -1,10 +1,11 @@
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
-import {analysis, mockServer, run, RUN_ID} from '../test/fixtures';
+import {analysis, mockServer, priceTable, run, RUN_ID} from '../test/fixtures';
 import {renderStaticHtml} from '../report/exportHtml';
 import {testHighlights} from '../report/Highlights';
 import {StaticReport} from '../report/PerformanceReport';
 import {MarkowitzBasic, previousWeekday} from './MarkowitzBasic';
+import {sampleCsv} from './PriceSource';
 
 const byId = (id: string) => document.getElementById(id)!;
 
@@ -168,6 +169,85 @@ describe('Basic Markowitz page', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Drawdown'}));
     expect(byId('chart-title').textContent).toBe('Drawdown');
     expect(byId('chart').textContent).toContain('%');
+  });
+});
+
+describe('Your own data (issue #19)', () => {
+  it('uploads a file, previews its columns and runs on the chosen ones', async () => {
+    const calls = mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Upload file'}));
+    expect(screen.queryByLabelText('Assets')).toBeNull();
+
+    const file = new File(['Date,A,B\n'], 'prices.xlsx');
+    fireEvent.change(screen.getByLabelText('Price file'), {target: {files: [file]}});
+    await screen.findByText('prices.xlsx');
+    const upload = calls.find(call => call.url === '/api/data')!;
+    expect(upload.init!.body).toBe(file);
+    expect((upload.init!.headers as Record<string, string>)['X-File-Name']).toBe('prices.xlsx');
+
+    // Every column starts selected; the date range follows the file.
+    const picks = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(picks.map(p => p.checked)).toEqual([true, true, true]);
+    expect(screen.getByText('99%')).toBeTruthy();
+    expect(screen.getByText('1 note about this file')).toBeTruthy();
+    expect(screen.getByLabelText('Start date')).toHaveProperty('value', '2024-01-01');
+    expect(screen.getByLabelText('End date')).toHaveProperty('value', '2024-05-17');
+
+    fireEvent.click(picks[2]);
+    fireEvent.change(screen.getByLabelText('Start date'), {target: {value: '2024-01-08'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Run optimization'}));
+    await screen.findByText('Optimization complete. Report saved.');
+
+    const body = JSON.parse(String(calls.find(call => call.url === '/api/runs')!.init!.body));
+    expect(body.source).toBe('custom');
+    expect(body.symbols).toEqual(['Equity Fund', 'Bond Fund']);
+    expect(body.data.name).toBe('prices.xlsx');
+    expect(Object.keys(body.data.series)).toEqual(['Equity Fund', 'Bond Fund']);
+    expect(body.data.dates[0]).toBe('2024-01-08');
+    expect(body.data.dates).toHaveLength(priceTable().dates.length - 5);
+    expect(body.data.series['Equity Fund'][0]).toBe(105);
+  });
+
+  it('needs at least two assets before running', async () => {
+    const calls = mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Upload file'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Run optimization'}));
+    expect(screen.getByText('Upload a price file first.')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Price file'), {target: {files: [new File(['x'], 'p.csv')]}});
+    await screen.findByText('prices.xlsx');
+    const picks = screen.getAllByRole('checkbox');
+    fireEvent.click(picks[0]);
+    fireEvent.click(picks[1]);
+    fireEvent.click(screen.getByRole('button', {name: 'Run optimization'}));
+    expect(screen.getByText('Choose 2 to 8 assets from your file.')).toBeTruthy();
+    expect(calls.filter(call => call.url === '/api/runs')).toHaveLength(0);
+  });
+
+  it('loads a link and explains a link that cannot be opened', async () => {
+    const calls = mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Link'}));
+    const input = screen.getByLabelText('Link to a sheet or file');
+    fireEvent.change(input, {target: {value: 'https://docs.google.com/spreadsheets/d/private/edit'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Load'}));
+    expect((await screen.findByRole('alert')).textContent).toContain('anyone with the link');
+
+    fireEvent.change(input, {target: {value: 'https://example.com/prices.csv'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+    await screen.findByText('prices.xlsx');
+    expect(JSON.parse(String(calls.at(-1)!.init!.body))).toEqual({url: 'https://example.com/prices.csv'});
+    fireEvent.click(screen.getByRole('button', {name: 'Change'}));
+    expect(screen.getByLabelText('Link to a sheet or file')).toBeTruthy();
+  });
+
+  it('offers a sample file in the expected layout', () => {
+    const lines = sampleCsv().trim().split('\n');
+    expect(lines[0]).toBe('Date,Global Equity,Bond Fund,Gold');
+    expect(lines).toHaveLength(401);
+    expect(lines[1]).toMatch(/^2023-01-02,\d+\.\d\d,\d+\.\d\d,\d+\.\d\d$/);
   });
 });
 

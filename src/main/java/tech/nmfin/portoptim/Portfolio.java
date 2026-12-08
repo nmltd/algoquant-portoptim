@@ -12,26 +12,75 @@ import java.util.*;
 
 final class Portfolio {
     static final String VERSION = "3.3.2";
+    /** Prices the user uploaded or linked, one series per symbol aligned with the dates. Not kept in saved reports. */
+    record CustomData(String name, List<LocalDate> dates, Map<String, List<Double>> series) {
+        List<NavigableMap<LocalDate, Double>> prices(Request request) {
+            var result = new ArrayList<NavigableMap<LocalDate, Double>>();
+            for (String symbol : request.symbols()) {
+                var values = series.get(symbol);
+                var map = new TreeMap<LocalDate, Double>();
+                for (int i = 0; i < dates.size(); i++) {
+                    LocalDate date = dates.get(i);
+                    Double price = values.get(i);
+                    if (date == null || date.isBefore(request.start()) || date.isAfter(request.end())) continue;
+                    if (price != null && Double.isFinite(price) && price > 0) map.put(date, price);
+                }
+                result.add(map);
+            }
+            return result;
+        }
+    }
+
     record Request(String source, List<String> symbols, LocalDate start, LocalDate end,
-                   double risk, double trainingShare) {
+                   double risk, double trainingShare, CustomData data) {
         void validate() {
-            if (!Set.of("coinbase", "yahoo").contains(source))
+            if (!Set.of("coinbase", "yahoo", "custom").contains(source))
                 throw new IllegalArgumentException("Choose a supported data source.");
+            boolean custom = source.equals("custom");
             if (symbols.size() < 2 || symbols.size() > 8 || new HashSet<>(symbols).size() != symbols.size())
-                throw new IllegalArgumentException("Enter 2–8 distinct symbols.");
+                throw new IllegalArgumentException(custom ? "Choose 2–8 price columns." : "Enter 2–8 distinct symbols.");
+            if (custom) validateData();
             for (String symbol : symbols) {
-                if (!symbol.matches("[A-Z0-9][A-Z0-9.-]{0,14}") || (source.equals("coinbase") && !symbol.matches("[A-Z0-9]+-USD")))
-                    throw new IllegalArgumentException("Check the symbol format for " + symbol + ".");
+                boolean valid = custom ? !symbol.isBlank() && PriceTable.cleanName(symbol).equals(symbol)
+                        : symbol.matches("[A-Z0-9][A-Z0-9.-]{0,14}") && (!source.equals("coinbase") || symbol.matches("[A-Z0-9]+-USD"));
+                if (!valid) throw new IllegalArgumentException("Check the " + (custom ? "column name " : "symbol format for ") + symbol + ".");
             }
             long days = ChronoUnit.DAYS.between(start, end);
-            if (days < 45 || start.isBefore(LocalDate.of(1980, 1, 1))
-                    || end.isAfter(LocalDate.now(ZoneOffset.UTC).minusDays(1)))
-                throw new IllegalArgumentException("Choose a completed date range of at least 45 days.");
-            if (days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
-                throw new IllegalArgumentException("For a range longer than 2,500 days, start on or after January 1, 2020.");
+            if (custom) {
+                if (days < 45 || start.isBefore(LocalDate.of(1900, 1, 1)) || end.isAfter(LocalDate.now(ZoneOffset.UTC)))
+                    throw new IllegalArgumentException("Choose a date range of at least 45 days within your data.");
+            } else {
+                if (days < 45 || start.isBefore(LocalDate.of(1980, 1, 1))
+                        || end.isAfter(LocalDate.now(ZoneOffset.UTC).minusDays(1)))
+                    throw new IllegalArgumentException("Choose a completed date range of at least 45 days.");
+                if (days > 2500 && start.isBefore(LocalDate.of(2020, 1, 1)))
+                    throw new IllegalArgumentException("For a range longer than 2,500 days, start on or after January 1, 2020.");
+            }
             if (!Double.isFinite(risk) || risk < .0001 || risk > 10000
                     || !Double.isFinite(trainingShare) || trainingShare < .5 || trainingShare > .85)
                 throw new IllegalArgumentException("Check risk aversion and training percentage.");
+        }
+
+        private void validateData() {
+            if (data == null || data.dates() == null || data.series() == null)
+                throw new IllegalArgumentException("Upload a price file or load a link first.");
+            int rows = data.dates().size();
+            if (rows < 3 || rows > PriceTable.MAX_ROWS)
+                throw new IllegalArgumentException("Your data needs between 3 and " + PriceTable.MAX_ROWS + " rows.");
+            if (!data.series().keySet().equals(new HashSet<>(symbols)))
+                throw new IllegalArgumentException("Send prices for exactly the chosen columns.");
+            for (var values : data.series().values())
+                if (values == null || values.size() != rows)
+                    throw new IllegalArgumentException("Every price column needs one value per date.");
+            var sorted = new TreeSet<LocalDate>();
+            for (LocalDate date : data.dates())
+                if (date == null || !sorted.add(date)) throw new IllegalArgumentException("Each date must appear once.");
+        }
+
+        /** The request as saved in a report: the data's name is kept, the prices are not. */
+        Request withoutPrices() {
+            return data == null ? this : new Request(source, symbols, start, end, risk, trainingShare,
+                    new CustomData(PriceTable.fileLabel(data.name()), null, null));
         }
     }
 
@@ -43,7 +92,8 @@ final class Portfolio {
 
     static Report run(Request request) throws Exception {
         request.validate();
-        var prices = MarketData.load(request);
+        boolean custom = request.source().equals("custom");
+        var prices = custom ? request.data().prices(request) : MarketData.load(request);
         var dates = commonDates(request, prices);
         int n = prices.size();
         int count = dates.size() - 1;
@@ -74,7 +124,11 @@ final class Portfolio {
                 || Math.abs(Arrays.stream(weights).sum() - 1) > .0001)
             throw new IllegalArgumentException("The solver did not return a valid fully invested allocation.");
 
-        int periods = request.source().equals("yahoo") ? 252 : 365;
+        int periods = switch (request.source()) {
+            case "yahoo" -> 252;
+            case "coinbase" -> 365;
+            default -> periodsPerYear(dates);
+        };
         var strategy = new Performance(periods);
         var benchmark = new Performance(periods);
         var curve = new ArrayList<Point>();
@@ -93,10 +147,30 @@ final class Portfolio {
         var notes = new ArrayList<String>();
         notes.add("Target weights are reset each observation. Trading costs, borrow costs and taxes are excluded.");
         if (Arrays.stream(weights).anyMatch(w -> w < -1e-6)) notes.add("This allocation contains short positions.");
-        return new Report(UUID.randomUUID().toString(), Instant.now().toString(), request, VERSION,
+        if (custom) notes.add("Prices from " + PriceTable.fileLabel(request.data().name()) + ". Annualized with " + periods
+                + " periods per year, inferred from the spacing of the dates.");
+        return new Report(UUID.randomUUID().toString(), Instant.now().toString(), request.withoutPrices(), VERSION,
                 "Markowitz mean–variance", periods, split, count - split, dates.getFirst().toString(),
                 dates.get(split).toString(), dates.getLast().toString(), weights,
                 strategy.stats(), benchmark.stats(), curve, notes);
+    }
+
+    /** Observations per year implied by the median gap between dates: daily (with or without weekends), weekly, monthly... */
+    static int periodsPerYear(List<LocalDate> dates) {
+        if (dates.size() < 2) return 252;
+        long[] gaps = new long[dates.size() - 1];
+        for (int i = 1; i < dates.size(); i++) gaps[i - 1] = ChronoUnit.DAYS.between(dates.get(i - 1), dates.get(i));
+        Arrays.sort(gaps);
+        long median = gaps[gaps.length / 2];
+        if (median <= 1) {
+            boolean weekends = dates.stream().anyMatch(d -> d.getDayOfWeek().getValue() >= 6);
+            return weekends ? 365 : 252;
+        }
+        if (median <= 4) return 252;
+        if (median <= 10) return 52;
+        if (median <= 45) return 12;
+        if (median <= 120) return 4;
+        return 1;
     }
 
     static List<LocalDate> commonDates(Request request, List<NavigableMap<LocalDate, Double>> prices) {

@@ -9,7 +9,8 @@ import {count, day, timestamp} from '../lib/format';
 import {loadHistory, remember, restoreTimestamps, type HistoryEntry} from '../lib/history';
 import {Link} from '../lib/router';
 import {PerformanceReport} from '../report/PerformanceReport';
-import type {ReportView, Run, RunRequest} from '../types';
+import type {PriceTable, ReportView, Run, RunRequest} from '../types';
+import {MAX_ASSETS, PriceSource, type Mode} from './PriceSource';
 
 const ROUTE = '/markowitz/basic';
 const sourceNames: Record<string, string> = {demo: 'Synthetic demo', coinbase: 'Coinbase', yahoo: 'Yahoo Finance'};
@@ -27,7 +28,8 @@ export function previousWeekday(now = new Date()): string {
 }
 
 const yesterdayUtc = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-const sourceName = (run: Run) => sourceNames[run.request.source] ?? run.request.source;
+const sourceName = (run: Run) => run.request.source === 'custom'
+  ? 'Your file · ' + (run.request.data?.name ?? 'uploaded data') : sourceNames[run.request.source] ?? run.request.source;
 
 /** Converts a saved run into the optimizer-neutral shape the shared report renders. */
 function reportView(run: Run): ReportView {
@@ -98,9 +100,12 @@ function EmptyReport({busy}: {busy: boolean}) {
 }
 
 export function MarkowitzBasic() {
+  const [mode, setMode] = useState<Mode>('market');
   const [form, setForm] = useState(() => ({
     source: 'yahoo', symbols: symbolPresets.yahoo, start: '2020-01-01', end: previousWeekday(), risk: '10', train: '70'
   }));
+  const [table, setTable] = useState<PriceTable | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState({message: '', error: false});
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -109,6 +114,8 @@ export function MarkowitzBasic() {
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
   const [history, setHistory] = useState(loadHistory);
+  const custom = mode !== 'market';
+  const dataRange = custom && table ? {min: table.dates[0], max: table.dates.at(-1)} : {min: undefined, max: yesterdayUtc()};
 
   const report = run && reportView(run);
   const showStatus = useCallback((message: string, error = false) => setStatus({message, error}), []);
@@ -157,12 +164,40 @@ export function MarkowitzBasic() {
     restoreTimestamps().then(items => { if (items) setHistory(items); }, () => {});
   }, [openRun]);
 
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    if (next === 'market') update({start: '2020-01-01', end: previousWeekday()});
+    else if (table) update({start: table.dates[0], end: table.dates.at(-1)!});
+  };
+
+  const applyTable = (next: PriceTable | null) => {
+    setTable(next);
+    setSelected(next ? next.columns.slice(0, MAX_ASSETS).map(c => c.name) : []);
+    if (next) update({start: next.dates[0], end: next.dates.at(-1)!});
+  };
+
+  const request = (data: PriceTable | null): RunRequest => {
+    const base = {start: form.start, end: form.end, risk: Number(form.risk), trainingShare: Number(form.train) / 100};
+    if (!data) return {...base, source: form.source, symbols: form.symbols.trim().toUpperCase().split(/[,\s]+/).filter(Boolean)};
+    const rows = data.dates.flatMap((date, i) => date >= form.start && date <= form.end ? [i] : []);
+    const series = Object.fromEntries(selected.map(name => {
+      const values = data.columns.find(c => c.name === name)!.values;
+      return [name, rows.map(i => values[i])];
+    }));
+    return {...base, source: 'custom', symbols: selected, data: {name: data.name, dates: rows.map(i => data.dates[i]), series}};
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body: RunRequest = {
-      source: form.source, symbols: form.symbols.trim().toUpperCase().split(/[,\s]+/).filter(Boolean),
-      start: form.start, end: form.end, risk: Number(form.risk), trainingShare: Number(form.train) / 100
-    };
+    if (custom && !table) {
+      showStatus(mode === 'upload' ? 'Upload a price file first.' : 'Load a link first.', true);
+      return;
+    }
+    if (custom && (selected.length < 2 || selected.length > MAX_ASSETS)) {
+      showStatus('Choose 2 to 8 assets from your file.', true);
+      return;
+    }
+    const body = request(custom ? table : null);
     exclusive('Running Markowitz optimization…', () => createRun(body), 'Optimization complete. Report saved.');
   };
 
@@ -187,23 +222,18 @@ export function MarkowitzBasic() {
           <form id="setup" onSubmit={submit}>
             <fieldset className="step">
               <legend><span className="step-badge">1</span>Price data</legend>
-              <label htmlFor="source">Provider</label>
-              <select id="source" name="source" value={form.source}
-                onChange={event => update({source: event.target.value, symbols: symbolPresets[event.target.value]})}>
-                <option value="yahoo">Yahoo Finance · US stocks and ETFs</option>
-                <option value="coinbase">Coinbase · crypto in USD</option>
-              </select>
-              <label htmlFor="symbols">Assets</label>
-              <input {...field('symbols')} required aria-describedby="asset-help"/>
-              <small id="asset-help">2–8 tickers, comma-separated</small>
+              <PriceSource mode={mode} onMode={changeMode} provider={form.source}
+                onProvider={source => update({source, symbols: symbolPresets[source]})}
+                symbols={form.symbols} onSymbols={symbols => update({symbols})}
+                table={table} onTable={applyTable} selected={selected} onSelected={setSelected}/>
             </fieldset>
             <fieldset className="step">
               <legend><span className="step-badge">2</span>Period</legend>
               <div className="fields">
                 <div><label htmlFor="start">Start date</label>
-                  <input {...field('start')} type="date" required max={yesterdayUtc()}/></div>
+                  <input {...field('start')} type="date" required min={dataRange.min} max={dataRange.max}/></div>
                 <div><label htmlFor="end">End date</label>
-                  <input {...field('end')} type="date" required max={yesterdayUtc()}/></div>
+                  <input {...field('end')} type="date" required min={dataRange.min} max={dataRange.max}/></div>
               </div>
               <div className="field-row">
                 <label htmlFor="train">Training share</label>
