@@ -17,10 +17,32 @@ export const timestamp = new Intl.DateTimeFormat(undefined, {
   second: '2-digit', fractionalSecondDigits: 3, timeZoneName: 'short'
 });
 
+/** Units that count things: a whole value is shown without decimals, as 17 and not 17.00. */
+const countUnits = new Set(['count', 'calendar days']);
+
 /** Formats a number in the unit the server reports: a fraction as a percentage, USD as currency. */
 export function formatValue(n: number | null | undefined, unit: string): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return 'N/A';
+  if (countUnits.has(unit) && Number.isInteger(n)) return count(n);
   return unit === 'fraction' ? pct(n) : unit === 'USD' ? usd(n) : decimal(n);
+}
+
+const constantWords: Record<string, string> = {PNL: 'P&L', STDEV: 'standard deviation'};
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+
+/**
+ * A measure's label as shown on screen. The library names some measures by its constants, such as
+ * "PNL / PERCENTILE_10" or "Maximum exposure / LONG"; those parts become plain words. Downloads keep the
+ * library's own labels.
+ */
+export function measureLabel(label: string): string {
+  const text = label.split(' / ').map(part => {
+    if (!/^[A-Z][A-Z0-9_]+$/.test(part)) return part;
+    const percentile = /^PERCENTILE_(\d+)$/.exec(part);
+    return percentile ? ordinal(Number(percentile[1])) + ' percentile'
+      : constantWords[part] ?? part.toLowerCase().replaceAll('_', ' ');
+  }).join(' / ').replace(/ \/ 1 years$/, ' / 1 year');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function readable(m: Measure): string {
