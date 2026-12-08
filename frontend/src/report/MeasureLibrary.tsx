@@ -168,16 +168,21 @@ export function MeasureLibrary({accounts, query, availableOnly = false, open, ve
 export function measureSummary(accounts: Account[]) {
   const maps = peerMaps(accounts);
   const all = accounts[0]?.measures ?? [];
-  const available = all.filter(m => hasValue(maps, m)).length;
-  return {total: all.length, available, missing: all.length - available, groups: new Set(all.map(m => m.group)).size};
+  const missing = all.filter(m => !hasValue(maps, m));
+  // Not applicable: the run lacks what the measure needs, such as trades. Anything else has no value this time.
+  const notApplicable = missing.filter(m => maps.every(map => (map.get(measureKey(m))?.status ?? 'not_applicable') === 'not_applicable')).length;
+  return {total: all.length, available: all.length - missing.length, missing: missing.length, notApplicable,
+    noValue: missing.length - notApplicable, groups: new Set(all.map(m => m.group)).size};
 }
 
 export function MeasureSummary({accounts}: {accounts: Account[]}) {
-  const {total, available, missing, groups} = measureSummary(accounts);
+  const {total, available, missing, notApplicable, noValue, groups} = measureSummary(accounts);
+  const missingNote = !noValue ? 'not applicable to this run' : !notApplicable ? 'undefined for this period'
+    : notApplicable + ' not applicable · ' + noValue + ' undefined';
   const cells = [
     {label: 'Measures', value: total, note: 'per portfolio'},
     {label: 'Available', value: available, note: 'calculated from portfolio values'},
-    {label: 'Not available', value: missing, note: 'need trade or position records'},
+    {label: 'Not available', value: missing, note: missingNote},
     {label: 'Groups', value: groups, note: 'by topic'}
   ];
   return <dl className="facts measure-stats">{cells.map(cell => <div key={cell.label}>

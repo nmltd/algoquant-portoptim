@@ -1,7 +1,7 @@
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 import type {Account, Measure} from '../types';
-import {MeasureLibrary} from './MeasureLibrary';
+import {MeasureLibrary, MeasureSummary, measureSummary} from './MeasureLibrary';
 
 const NO_TRADES = 'Needs trade or position records.';
 const stats = {totalReturn: 0, cagr: 0, maxDrawdown: 0, annualizedVolatility: 0, sharpe: 0, finalNav: 1, pnl: 0};
@@ -48,6 +48,19 @@ describe('MeasureLibrary notes', () => {
     const row5 = screen.getByText('Information ratio').closest('th')!;
     expect(row5.querySelector('.measure-about')!.textContent).toBe('Benchmark = 0.');
     expect(row5.querySelector('sup')!.textContent).toBe('1');
+  });
+
+  it('counts missing measures by reason instead of giving one reason for all', () => {
+    const undefinedForBoth = accounts({status: 'undefined', value: null});
+    undefinedForBoth[0].measures[2] = {...undefinedForBoth[0].measures[2], status: 'undefined', value: null};
+    expect(measureSummary(undefinedForBoth)).toMatchObject({total: 3, available: 0, missing: 3, notApplicable: 2, noValue: 1});
+    render(<MeasureSummary accounts={undefinedForBoth}/>);
+    expect(screen.getByText('2 not applicable · 1 undefined')).toBeTruthy();
+  });
+
+  it('gives the single reason when every missing measure shares it', () => {
+    render(<MeasureSummary accounts={accounts({})}/>);
+    expect(screen.getByText('not applicable to this run')).toBeTruthy();
   });
 
   it('still names the account for a status the N/A cell does not explain', () => {
