@@ -19,6 +19,12 @@ public final class App {
     private static final String CONTENT_SECURITY_POLICY =
             "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"
             + ("1".equals(System.getenv("PORTOPTIM_EMBED_PREVIEW")) ? "" : "; frame-ancestors 'none'");
+    /** Paths of pages rendered by the React app. Keep in step with frontend/src/routes.tsx. */
+    private static final String PAGES = "/|/markowitz/basic/?";
+    /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
+    private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css)";
+    /** Run inputs can include uploaded prices: up to 8 columns of 50,000 rows. */
+    private static final int MAX_RUN_BYTES = 8 * 1024 * 1024;
     private static final RunStore STORE = new RunStore();
     private static final Semaphore RUN_SLOTS = new Semaphore(3);
 
@@ -43,31 +49,27 @@ public final class App {
                 json(exchange, 200, Map.of("status", "ok"));
             } else if (method.equals("POST") && path.equals("/api/runs")) {
                 create(exchange);
+            } else if (method.equals("POST") && path.equals("/api/data")) {
+                data(exchange);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}/performance(\\.xlsx)?")) {
                 performance(exchange, path);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}")) {
                 String report = STORE.read(path.substring("/api/runs/".length()));
                 if (report == null) error(exchange, 404, "Run not found.");
                 else send(exchange, 200, "application/json", report.getBytes(StandardCharsets.UTF_8));
-            } else if (method.equals("GET") && path.matches("/(|markowitz/basic/?|app\\.js|performance-report\\.js|style\\.css)")) {
-                String name = switch (path) {
-                    case "/" -> "/index.html";
-                    case "/markowitz/basic", "/markowitz/basic/" -> "/markowitz-basic.html";
-                    default -> path;
-                };
-                String type = switch (name) {
-                    case "/index.html", "/markowitz-basic.html" -> "text/html";
-                    case "/app.js", "/performance-report.js" -> "text/javascript";
-                    default -> "text/css";
-                };
-                byte[] content = webResource(name);
-                if (type.equals("text/html")) {
-                    String page = new String(content, StandardCharsets.UTF_8);
-                    page = insertWebFragment(page, "<!-- shared-performance-report -->", "/performance-report.html");
-                    page = insertWebFragment(page, "<!-- shared-disclaimer -->", "/disclaimer.html");
-                    content = page.getBytes(StandardCharsets.UTF_8);
+            } else if (method.equals("GET") && path.matches(PAGES)) {
+                // The React app picks the page from the path. Revalidate so a deploy's new asset names load.
+                exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+                send(exchange, 200, "text/html", webResource("/index.html"));
+            } else if (method.equals("GET") && path.matches(ASSETS)) {
+                byte[] content = optionalWebResource(path);
+                if (content == null) {
+                    error(exchange, 404, "Page not found.");
+                } else {
+                    // Vite puts a content hash in each asset name, so a name never changes meaning.
+                    exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
+                    send(exchange, 200, path.endsWith(".js") ? "text/javascript" : "text/css", content);
                 }
-                send(exchange, 200, type, content);
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
@@ -88,14 +90,14 @@ public final class App {
         }
     }
 
-    private static String insertWebFragment(String page, String slot, String resource) throws IOException {
-        if (!page.contains(slot)) return page;
-        return page.replace(slot, new String(webResource(resource), StandardCharsets.UTF_8));
+    private static byte[] webResource(String name) throws IOException {
+        return Objects.requireNonNull(optionalWebResource(name));
     }
 
-    private static byte[] webResource(String name) throws IOException {
+    /** A file of the built frontend (frontend/dist, copied to /web on the classpath), or null if absent. */
+    private static byte[] optionalWebResource(String name) throws IOException {
         try (var resource = App.class.getResourceAsStream("/web" + name)) {
-            return Objects.requireNonNull(resource).readAllBytes();
+            return resource == null ? null : resource.readAllBytes();
         }
     }
 
@@ -154,8 +156,8 @@ public final class App {
             return;
         }
         try {
-            byte[] input = exchange.getRequestBody().readNBytes(8193);
-            if (input.length > 8192) {
+            byte[] input = exchange.getRequestBody().readNBytes(MAX_RUN_BYTES + 1);
+            if (input.length > MAX_RUN_BYTES) {
                 error(exchange, 413, "Run inputs are too large.");
                 return;
             }
@@ -164,6 +166,40 @@ public final class App {
             var body = JSON.toJson(report);
             STORE.write(report.id(), body);
             send(exchange, 201, "application/json", body.getBytes(StandardCharsets.UTF_8));
+        } finally {
+            RUN_SLOTS.release();
+        }
+    }
+
+    private record DataLink(String url) {}
+
+    /**
+     * Reads a user's price file for preview: the request body is the file itself, or JSON {"url": ...} naming a
+     * link the server downloads. Nothing is stored; the browser sends the chosen columns back with the run.
+     */
+    private static void data(HttpExchange exchange) throws Exception {
+        if (!RUN_SLOTS.tryAcquire()) {
+            error(exchange, 429, "The service is busy. Try again shortly.");
+            return;
+        }
+        try {
+            var type = exchange.getRequestHeaders().getFirst("Content-Type");
+            boolean link = type != null && type.split(";")[0].trim().equalsIgnoreCase("application/json");
+            byte[] input = exchange.getRequestBody().readNBytes((link ? 8192 : PriceTable.MAX_BYTES) + 1);
+            if (input.length > (link ? 8192 : PriceTable.MAX_BYTES)) {
+                error(exchange, 413, link ? "The link is too long." : "Files are limited to 5 MB.");
+                return;
+            }
+            PriceTable table;
+            if (link) {
+                var request = JSON.fromJson(new String(input, StandardCharsets.UTF_8), DataLink.class);
+                var download = RemoteData.fetch(request == null ? null : request.url());
+                table = PriceTable.parse(download.name(), download.bytes());
+            } else {
+                String name = exchange.getRequestHeaders().getFirst("X-File-Name");
+                table = PriceTable.parse(name == null ? null : java.net.URLDecoder.decode(name, StandardCharsets.UTF_8), input);
+            }
+            json(exchange, 200, table);
         } finally {
             RUN_SLOTS.release();
         }
