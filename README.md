@@ -30,6 +30,8 @@ PORTOPTIM_API=https://portoptim.nmfin.tech npm run dev
 
 Leave out `PORTOPTIM_API` to use a local server on port 3000. Run `npm test` for the frontend tests. Vite cannot build from a directory whose path contains a colon.
 
+[e2e](e2e) holds end-to-end checks of uploaded and linked prices, run against a live server with `e2e/run.sh`.
+
 ## Documentation
 
 The wiki source is in [docs](docs/index.html). It includes a [walkthrough](docs/demo.html), [algorithm and statistics reference](docs/markowitz.html), and [market data and saved runs](docs/usage.html). Read the [public wiki](https://nmltd.github.io/algoquant-portoptim/).
