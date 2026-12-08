@@ -38,8 +38,9 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
         boolean excel = startsWith(bytes, 0x50, 0x4B, 0x03, 0x04);
         if (startsWith(bytes, 0xD0, 0xCF, 0x11, 0xE0))
             throw new IllegalArgumentException("Old .xls workbooks are not supported. Save the file as .xlsx or .csv.");
-        List<List<String>> rows = excel ? Xlsx.read(bytes) : Csv.read(bytes);
-        return fromRows(name, rows, excel);
+        if (excel) return fromRows(name, Xlsx.read(bytes), true, false);
+        var csv = Csv.read(bytes);
+        return fromRows(name, csv.rows(), false, csv.delimiter() == ';');
     }
 
     private static boolean startsWith(byte[] bytes, int... prefix) {
@@ -50,7 +51,8 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
 
     // ---- Table assembly -------------------------------------------------------------------------------------
 
-    private static PriceTable fromRows(String name, List<List<String>> rows, boolean excel) {
+    /** @param semicolons whether the file separates cells with semicolons, as files with decimal commas do */
+    private static PriceTable fromRows(String name, List<List<String>> rows, boolean excel, boolean semicolons) {
         int headerIndex = 0;
         while (headerIndex < rows.size() && blank(rows.get(headerIndex))) headerIndex++;
         if (headerIndex == rows.size()) throw new IllegalArgumentException("The file has no rows.");
@@ -78,12 +80,23 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
         List<String> warnings = new ArrayList<>();
         List<String> names = columnNames(header);
         List<Column> columns = new ArrayList<>();
+        // "180,123" is 180.123 in one file and 180123 in another, so the decimal mark is settled for a whole
+        // column from cells that are not ambiguous, then from the rest of the file, then from the delimiter.
+        List<String> priceCells = new ArrayList<>();
+        for (List<String> row : body)
+            for (int c = 0; c < names.size(); c++) if (c != dateColumn) priceCells.add(cell(row, c));
+        char fileMark = Numbers.decimalMark(priceCells);
+        if (fileMark == Numbers.UNKNOWN && semicolons) fileMark = ',';
         for (int c = 0; c < names.size(); c++) {
             if (c == dateColumn) continue;
+            List<String> cells = new ArrayList<>(body.size());
+            for (List<String> row : body) cells.add(cell(row, c));
+            char mark = Numbers.decimalMark(cells);
+            if (mark == Numbers.UNKNOWN) mark = fileMark;
             List<Double> values = new ArrayList<>(body.size());
             int numbers = 0, text = 0, nonPositive = 0;
             for (List<String> row : body) {
-                Double value = Numbers.parse(cell(row, c));
+                Double value = Numbers.parse(cell(row, c), mark);
                 if (value == null && !Numbers.missing(cell(row, c))) text++;
                 if (value != null && !(value > 0)) { nonPositive++; value = null; }
                 if (value != null) numbers++;
@@ -190,13 +203,64 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             return MISSING.contains(text.trim().toLowerCase(Locale.ROOT));
         }
 
-        /** Reads 1234.5, 1,234.5, 1.234,5, $1,234.50 or 1 234,5; returns null when the text is not a number. */
+        /** No cell shows which character marks decimals. */
+        static final char UNKNOWN = 0;
+        /** Cells disagree about the decimal mark, so each is read on its own. */
+        static final char MIXED = 'x';
+        private static final Pattern DIGITS_AND_MARKS = Pattern.compile("[+-]?[\\d.,]*\\d[\\d.,]*");
+        /** One mark with one to three digits before it and exactly three after: thousands or decimals, it cannot say. */
+        private static final Pattern AMBIGUOUS = Pattern.compile("[+-]?[1-9]\\d{0,2}[.,]\\d{3}");
+
+        private static String clean(String text) {
+            return text.trim().replaceAll("[\\s '$€£¥]", "");
+        }
+
+        /**
+         * The character that marks decimals in these cells: ',' or '.', {@link #UNKNOWN} when no cell says, or
+         * {@link #MIXED} when cells disagree. A cell says when it has both marks (the later one is the decimal
+         * mark), repeats one mark (that one groups thousands), or has a single mark that cannot be a thousands
+         * separator, as in 10,5 or 0,123 or 1234,567.
+         */
+        static char decimalMark(Iterable<String> cells) {
+            boolean comma = false, dot = false;
+            for (String cell : cells) {
+                String value = clean(cell);
+                if (!DIGITS_AND_MARKS.matcher(value).matches()) continue;
+                int lastComma = value.lastIndexOf(','), lastDot = value.lastIndexOf('.');
+                if (lastComma < 0 && lastDot < 0) continue;
+                if (lastComma >= 0 && lastDot >= 0) {
+                    if (lastComma > lastDot) comma = true; else dot = true;
+                } else if (AMBIGUOUS.matcher(value).matches()) {
+                    continue;
+                } else if (lastComma >= 0) {
+                    if (value.indexOf(',') != lastComma) dot = true; else comma = true;
+                } else {
+                    if (value.indexOf('.') != lastDot) comma = true; else dot = true;
+                }
+            }
+            return comma && dot ? MIXED : comma ? ',' : dot ? '.' : UNKNOWN;
+        }
+
         static Double parse(String text) {
+            return parse(text, UNKNOWN);
+        }
+
+        /**
+         * Reads 1234.5, 1,234.5, 1.234,5, $1,234.50 or 1 234,5; returns null when the text is not a number.
+         *
+         * @param decimal the column's decimal mark from {@link #decimalMark}; without one, a lone comma before
+         *                exactly three digits groups thousands and any other lone comma marks decimals
+         */
+        static Double parse(String text, char decimal) {
             String value = text.trim();
             if (missing(value)) return null;
-            value = value.replaceAll("[\\s '$€£¥]", "");
+            value = clean(value);
             int comma = value.lastIndexOf(','), dot = value.lastIndexOf('.');
-            if (comma >= 0 && dot >= 0) {
+            if (decimal == ',') {
+                value = value.replace(".", "").replace(',', '.');
+            } else if (decimal == '.') {
+                value = value.replace(",", "");
+            } else if (comma >= 0 && dot >= 0) {
                 value = comma > dot ? value.replace(".", "").replace(',', '.') : value.replace(",", "");
             } else if (comma >= 0) {
                 // A single comma followed by exactly three digits is a thousands separator; otherwise a decimal comma.
@@ -282,7 +346,10 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
     // ---- CSV -------------------------------------------------------------------------------------------------
 
     static final class Csv {
-        static List<List<String>> read(byte[] bytes) {
+        /** The cells of a CSV file and the character that separated them. */
+        record Sheet(List<List<String>> rows, char delimiter) {}
+
+        static Sheet read(byte[] bytes) {
             String text = new String(bytes, StandardCharsets.UTF_8);
             if (text.startsWith("﻿")) text = text.substring(1);
             if (text.indexOf('\0') >= 0) throw new IllegalArgumentException("This does not look like a CSV or Excel file.");
@@ -319,7 +386,7 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
                 }
             }
             if (!field.isEmpty() || !row.isEmpty()) { row.add(field.toString()); rows.add(row); }
-            return rows;
+            return new Sheet(rows, delimiter);
         }
 
         private static char detectDelimiter(String text) {

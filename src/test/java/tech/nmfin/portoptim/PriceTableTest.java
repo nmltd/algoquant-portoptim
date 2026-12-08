@@ -18,6 +18,7 @@ public final class PriceTableTest {
     public static void main(String[] args) throws Exception {
         readsCsvWithHeaderAndSortsDates();
         readsSemicolonCsvWithDecimalCommasAndDayFirstDates();
+        settlesTheDecimalMarkForAWholeColumn();
         findsDateColumnAnywhere();
         rejectsAmbiguousAndBadDates();
         dropsTextColumnsAndWarnsAboutGaps();
@@ -54,6 +55,27 @@ public final class PriceTableTest {
         check(us.dates().getFirst().equals(LocalDate.of(2024, 1, 31)), "month-first");
         var named = PriceTable.parse("named.csv", bytes("Date,A,B\n2-Jan-2024,1,2\n\"Jan 3, 2024\",1,2\n2024-01-04T00:00:00Z,1,2\n"));
         check(named.dates().equals(List.of(LocalDate.of(2024, 1, 2), LocalDate.of(2024, 1, 3), LocalDate.of(2024, 1, 4))), "named " + named.dates());
+    }
+
+    private static void settlesTheDecimalMarkForAWholeColumn() {
+        // 180,123 has three decimals. Read alone it looks like 180 thousand; its neighbours show it is not.
+        var mixed = PriceTable.parse("eu.csv", bytes("Datum;A;B\n29.01.2024;180,1234;72,5\n30.01.2024;180,123;72,125\n31.01.2024;181,9;1.072,25\n"));
+        check(mixed.columns().get(0).values().equals(List.of(180.1234, 180.123, 181.9)), "three decimals among others " + mixed.columns().get(0).values());
+        check(mixed.columns().get(1).values().equals(List.of(72.5, 72.125, 1072.25)), "dot thousands " + mixed.columns().get(1).values());
+        // Every price has exactly three decimals: another column settles it, and failing that the semicolons do.
+        var borrowed = PriceTable.parse("eu.csv", bytes("Datum;A;B\n29.01.2024;180,123;72,5\n30.01.2024;180,456;72,25\n31.01.2024;181,789;73\n"));
+        check(borrowed.columns().get(0).values().equals(List.of(180.123, 180.456, 181.789)), "from another column " + borrowed.columns().get(0).values());
+        var semicolons = PriceTable.parse("eu.csv", bytes("Datum;A;B\n29.01.2024;180,123;72,500\n30.01.2024;180,456;72,250\n31.01.2024;181,789;73,125\n"));
+        check(semicolons.columns().get(0).values().equals(List.of(180.123, 180.456, 181.789)), "from the delimiter " + semicolons.columns().get(0).values());
+        check(PriceTable.parse("zero.csv", bytes("Date;A;B\n2024-01-02;0,123;1\n2024-01-03;0,456;2\n2024-01-04;0,789;3\n"))
+                .columns().get(0).values().equals(List.of(.123, .456, .789)), "leading zero");
+        // Comma-separated files keep thousands commas, and a dot before three digits stays a decimal point.
+        var us = PriceTable.parse("us.csv", bytes("Date,A,B\n2024-01-02,\"1,183\",23.951\n2024-01-03,\"1,185\",23.911\n2024-01-04,\"1,190\",24.105\n"));
+        check(us.columns().get(0).values().equals(List.of(1183.0, 1185.0, 1190.0)), "thousands commas " + us.columns().get(0).values());
+        check(us.columns().get(1).values().equals(List.of(23.951, 23.911, 24.105)), "decimal point " + us.columns().get(1).values());
+        var grouped = PriceTable.parse("us.csv", bytes("Date,A,B\n2024-01-02,\"1,234,567\",\"1,183.50\"\n2024-01-03,\"985,100\",\"995\"\n2024-01-04,\"1,000,250\",\"1,001.25\"\n"));
+        check(grouped.columns().get(0).values().equals(List.of(1234567.0, 985100.0, 1000250.0)), "repeated commas " + grouped.columns().get(0).values());
+        check(grouped.columns().get(1).values().equals(List.of(1183.5, 995.0, 1001.25)), "both marks " + grouped.columns().get(1).values());
     }
 
     private static void findsDateColumnAnywhere() {
