@@ -199,6 +199,7 @@ public final class App {
         try {
             byte[] input = exchange.getRequestBody().readNBytes(MAX_RUN_BYTES + 1);
             if (input.length > MAX_RUN_BYTES) {
+                discard(exchange.getRequestBody());
                 error(exchange, 413, "Run inputs are too large.");
                 return;
             }
@@ -228,6 +229,7 @@ public final class App {
             boolean link = type != null && type.split(";")[0].trim().equalsIgnoreCase("application/json");
             byte[] input = exchange.getRequestBody().readNBytes((link ? 8192 : PriceTable.MAX_BYTES) + 1);
             if (input.length > (link ? 8192 : PriceTable.MAX_BYTES)) {
+                discard(exchange.getRequestBody());
                 error(exchange, 413, link ? "The link is too long." : "Files are limited to 5 MB.");
                 return;
             }
@@ -244,6 +246,17 @@ public final class App {
         } finally {
             RUN_SLOTS.release();
         }
+    }
+
+    /**
+     * Reads and drops the rest of a request that is being refused for its size. If the server replied and
+     * closed the connection while the browser was still sending, the proxy in front of it would report a
+     * gateway error and the reason would be lost. Cloud Run itself stops requests at 32 MB.
+     */
+    private static void discard(InputStream body) throws IOException {
+        byte[] buffer = new byte[64 * 1024];
+        long left = 64L * 1024 * 1024;
+        for (int read; left > 0 && (read = body.read(buffer)) > 0; ) left -= read;
     }
 
     private static void json(HttpExchange exchange, int status, Object body) throws IOException {
