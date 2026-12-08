@@ -61,11 +61,27 @@ describe('Basic Markowitz page', () => {
     // The arrow follows the sign of the difference; the colour says whether that is good.
     expect(tiles[2].querySelector('.delta')!.textContent).toContain('▲ +');
 
-    await waitFor(() => expect(byId('analysis-status').textContent).toBe(''));
+    // The analysis arrived with the run, so it is on screen at once and nothing more is requested.
+    expect(byId('analysis-status').textContent).toBe('');
     expect(byId('comparison-charts').querySelectorAll('.comparison-chart')).toHaveLength(4);
     expect(byId('library-measures').querySelectorAll('details')).toHaveLength(2);
     expect(document.getElementById('fallback-measures')).toBeNull();
     expect((byId('download-measures') as HTMLButtonElement).disabled).toBe(false);
+    expect(calls.map(call => call.url)).toEqual(['/api/runs']);
+  });
+
+  it('shows a saved run with its analysis from one request', async () => {
+    const calls = await openLinkedRun();
+    expect(screen.queryByText('Loading performance analysis…')).toBeNull();
+    expect(byId('library-measures').querySelectorAll('details')).toHaveLength(2);
+    expect(calls.map(call => call.url)).toEqual(['/api/runs/' + RUN_ID]);
+  });
+
+  it('asks for the analysis separately when the run arrives without it', async () => {
+    const calls = await openLinkedRun({embedded: false});
+    await waitFor(() => expect(byId('library-measures').querySelectorAll('details')).toHaveLength(2));
+    expect(byId('analysis-status').textContent).toBe('');
+    expect(calls.map(call => call.url)).toEqual(['/api/runs/' + RUN_ID, '/api/runs/' + RUN_ID + '/performance']);
   });
 
   it('switches the symbol preset with the provider', () => {
@@ -85,7 +101,7 @@ describe('Basic Markowitz page', () => {
   });
 
   it('falls back to the saved statistics when the analysis cannot be loaded', async () => {
-    await openLinkedRun({analysisStatus: 503});
+    await openLinkedRun({analysisStatus: 503, embedded: false});
     await screen.findByText('The detailed analysis could not be loaded. The saved statistics are shown instead.');
     expect(byId('stats').querySelectorAll('tr')).toHaveLength(5);
     expect(document.getElementById('comparison-charts')).toBeNull();

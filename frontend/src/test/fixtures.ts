@@ -45,17 +45,21 @@ export function analysis(): Analysis {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
 
-/** Stubs fetch with the Java server's routes. Pass analysisStatus to make the analysis endpoint fail. */
-export function mockServer({analysisStatus = 200, runStatus = 201} = {}) {
+/**
+ * Stubs fetch with the Java server's routes. Pass analysisStatus to make the analysis endpoint fail, or
+ * embedded: false for a server that sends a run without its analysis.
+ */
+export function mockServer({analysisStatus = 200, runStatus = 201, embedded = true} = {}) {
+  const sent = () => run(embedded ? {performance: analysis()} : {});
   const calls: {url: string; init?: RequestInit}[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({url, init});
     if (url === '/api/runs' && init?.method === 'POST')
-      return runStatus === 201 ? json(201, run()) : json(runStatus, {error: 'Enter 2–8 distinct symbols.'});
+      return runStatus === 201 ? json(201, sent()) : json(runStatus, {error: 'Enter 2–8 distinct symbols.'});
     if (url === '/api/runs/' + RUN_ID + '/performance')
       return analysisStatus === 200 ? json(200, analysis()) : json(analysisStatus, {error: 'busy'});
-    if (url === '/api/runs/' + RUN_ID) return json(200, run());
+    if (url === '/api/runs/' + RUN_ID) return json(200, sent());
     if (url === '/api/data' && init?.method === 'POST') {
       if (typeof init.body === 'string') {
         const link = JSON.parse(init.body).url as string;
