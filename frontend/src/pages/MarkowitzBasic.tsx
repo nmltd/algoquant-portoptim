@@ -4,7 +4,7 @@ import {SectionCard} from '../components/Card';
 import {Icon} from '../components/Icon';
 import {DOCS_URL, Layout, PageHeader} from '../components/Layout';
 import {createRun, getRun, runIdPattern, runPath} from '../lib/api';
-import {saveFile} from '../lib/download';
+import {saveFile, csv} from '../lib/download';
 import {count, day, timestamp} from '../lib/format';
 import {loadHistory, remember, restoreTimestamps, type HistoryEntry} from '../lib/history';
 import {Link} from '../lib/router';
@@ -68,7 +68,7 @@ function exportCsv(run: Run) {
     [], ['Date', 'Markowitz equity', 'Equal-weight equity', 'Markowitz drawdown', 'Equal-weight drawdown'],
     ...run.curve.map(row => [row.date, row.optimized, row.equalWeight, row.drawdown, row.equalDrawdown])
   ];
-  saveFile('portoptim-' + run.id + '.csv', rows.map(row => row.join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  saveFile('portoptim-' + run.id + '.csv', csv(rows), 'text/csv;charset=utf-8');
 }
 
 function SavedRuns({items, onOpen}: {items: HistoryEntry[]; onOpen: (id: string) => void}) {

@@ -47,7 +47,8 @@ final class Portfolio {
             }
             long days = ChronoUnit.DAYS.between(start, end);
             if (custom) {
-                if (days < 45 || start.isBefore(LocalDate.of(1900, 1, 1)) || end.isAfter(LocalDate.now(ZoneOffset.UTC)))
+                // A file can end on the user's own today, which is tomorrow in UTC for timezones east of it.
+                if (days < 45 || start.isBefore(LocalDate.of(1900, 1, 1)) || end.isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1)))
                     throw new IllegalArgumentException("Choose a date range of at least 45 days within your data.");
             } else {
                 if (days < 45 || start.isBefore(LocalDate.of(1980, 1, 1))

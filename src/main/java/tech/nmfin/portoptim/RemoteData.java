@@ -50,7 +50,7 @@ final class RemoteData {
                     if (status >= 300 && status < 400) {
                         String location = response.headers().firstValue("Location")
                                 .orElseThrow(() -> new IllegalArgumentException("The link redirected without a destination."));
-                        uri = uri.resolve(location);
+                        uri = redirect(uri, location);
                         continue;
                     }
                     if (status == 401 || status == 403 || status == 404)
@@ -114,10 +114,30 @@ final class RemoteData {
             String query = uri.getRawQuery() == null ? "" : uri.getRawQuery().replaceAll("(^|&)dl=0(&|$)", "$1").replaceAll("&$", "");
             return URI.create("https://www.dropbox.com" + path + "?" + (query.isEmpty() ? "" : query + "&") + "dl=1");
         }
+        // Keep the path and query as they were encoded: decoding them would turn an encoded + or & in a signed
+        // link into a different character and break the signature.
+        return URI.create("https://" + uri.getRawAuthority().toLowerCase(Locale.ROOT) + path
+                + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery()));
+    }
+
+    /** The target of a redirect. Some servers send spaces unencoded in Location; browsers accept those. */
+    static URI redirect(URI from, String location) {
         try {
-            return new URI("https", null, host, -1, uri.getPath(), uri.getQuery(), null);
-        } catch (URISyntaxException ex) {
-            throw new IllegalArgumentException("That does not look like a web address.");
+            return from.resolve(location.trim().replace(" ", "%20"));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("The link redirected to an address that could not be read.");
+        }
+    }
+
+    /**
+     * Decodes %XX escapes as in a URL path, leaving + as it is, as RFC 5987 file names and encodeURIComponent
+     * require. Text with a malformed escape is returned as it was.
+     */
+    static String percentDecode(String text) {
+        try {
+            return URLDecoder.decode(text.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ex) {
+            return text;
         }
     }
 
@@ -161,7 +181,7 @@ final class RemoteData {
 
     private static String fileName(URI uri, String disposition) {
         Matcher star = Pattern.compile("filename\\*=UTF-8''([^;]+)", Pattern.CASE_INSENSITIVE).matcher(disposition);
-        if (star.find()) return URLDecoder.decode(star.group(1), StandardCharsets.UTF_8);
+        if (star.find()) return percentDecode(star.group(1));
         Matcher plain = Pattern.compile("filename=\"?([^\";]+)\"?", Pattern.CASE_INSENSITIVE).matcher(disposition);
         if (plain.find()) return plain.group(1);
         String path = uri.getPath() == null ? "" : uri.getPath();

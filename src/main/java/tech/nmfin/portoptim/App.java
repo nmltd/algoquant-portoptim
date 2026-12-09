@@ -192,17 +192,18 @@ public final class App {
             error(exchange, 415, "Send JSON run inputs.");
             return;
         }
+        // Read the body before taking a run slot, so that slow uploads cannot hold every slot while they arrive.
+        byte[] input = exchange.getRequestBody().readNBytes(MAX_RUN_BYTES + 1);
+        if (input.length > MAX_RUN_BYTES) {
+            discard(exchange.getRequestBody());
+            error(exchange, 413, "Run inputs are too large.");
+            return;
+        }
         if (!RUN_SLOTS.tryAcquire()) {
             error(exchange, 429, "All run slots are busy. Try again shortly.");
             return;
         }
         try {
-            byte[] input = exchange.getRequestBody().readNBytes(MAX_RUN_BYTES + 1);
-            if (input.length > MAX_RUN_BYTES) {
-                discard(exchange.getRequestBody());
-                error(exchange, 413, "Run inputs are too large.");
-                return;
-            }
             var request = JSON.fromJson(new String(input, StandardCharsets.UTF_8), Portfolio.Request.class);
             var report = Portfolio.run(request);
             var body = JSON.toJson(report);
@@ -220,19 +221,20 @@ public final class App {
      * link the server downloads. Nothing is stored; the browser sends the chosen columns back with the run.
      */
     private static void data(HttpExchange exchange) throws Exception {
+        var type = exchange.getRequestHeaders().getFirst("Content-Type");
+        boolean link = type != null && type.split(";")[0].trim().equalsIgnoreCase("application/json");
+        // Read the body before taking a run slot, so that slow uploads cannot hold every slot while they arrive.
+        byte[] input = exchange.getRequestBody().readNBytes((link ? 8192 : PriceTable.MAX_BYTES) + 1);
+        if (input.length > (link ? 8192 : PriceTable.MAX_BYTES)) {
+            discard(exchange.getRequestBody());
+            error(exchange, 413, link ? "The link is too long." : "Files are limited to 5 MB.");
+            return;
+        }
         if (!RUN_SLOTS.tryAcquire()) {
             error(exchange, 429, "The service is busy. Try again shortly.");
             return;
         }
         try {
-            var type = exchange.getRequestHeaders().getFirst("Content-Type");
-            boolean link = type != null && type.split(";")[0].trim().equalsIgnoreCase("application/json");
-            byte[] input = exchange.getRequestBody().readNBytes((link ? 8192 : PriceTable.MAX_BYTES) + 1);
-            if (input.length > (link ? 8192 : PriceTable.MAX_BYTES)) {
-                discard(exchange.getRequestBody());
-                error(exchange, 413, link ? "The link is too long." : "Files are limited to 5 MB.");
-                return;
-            }
             PriceTable table;
             if (link) {
                 var request = JSON.fromJson(new String(input, StandardCharsets.UTF_8), DataLink.class);
@@ -240,7 +242,7 @@ public final class App {
                 table = PriceTable.parse(download.name(), download.bytes());
             } else {
                 String name = exchange.getRequestHeaders().getFirst("X-File-Name");
-                table = PriceTable.parse(name == null ? null : java.net.URLDecoder.decode(name, StandardCharsets.UTF_8), input);
+                table = PriceTable.parse(name == null ? null : RemoteData.percentDecode(name), input);
             }
             json(exchange, 200, table);
         } finally {
