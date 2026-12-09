@@ -35,9 +35,11 @@ const sourceName = (run: Run) => run.request.source === 'custom'
 function reportView(run: Run): ReportView {
   const url = new URL(ROUTE, window.location.origin);
   url.searchParams.set('run', run.id);
+  // The JSON download adds the analysis under its own name, so the snapshot is the run alone.
+  const {performance, ...saved} = run;
   return {
-    id: run.id, created: run.created, url: url.href, route: ROUTE, snapshot: run,
-    analysisUrl: runPath(run.id) + '/performance',
+    id: run.id, created: run.created, url: url.href, route: ROUTE, snapshot: saved,
+    analysisUrl: runPath(run.id) + '/performance', analysis: performance,
     title: 'Basic Markowitz · ' + run.request.symbols.join(', '),
     description: 'Weights were fitted on ' + day(run.firstDate) + ' – ' + day(run.trainingEnd) + ' (' + count(run.trainingReturns)
       + ' returns), then tested on the next ' + count(run.testReturns) + ' returns to ' + day(run.lastDate)

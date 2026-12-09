@@ -59,6 +59,8 @@ export interface Run {
   equalWeight: RunStats;
   curve: CurvePoint[];
   notes: string[];
+  /** The detailed analysis, which the server sends with the run so the page need not ask for it separately. */
+  performance?: Analysis | null;
 }
 
 /** One AlgoQuant performance measure (AllPerformanceMeasures.Metric). */
@@ -111,6 +113,8 @@ export interface ReportView {
   route: string;
   snapshot: unknown;
   analysisUrl: string;
+  /** The analysis, when it arrived with the run. Without it the report loads it from `analysisUrl`. */
+  analysis?: Analysis | null;
   title: string;
   description: string;
   /** Labelled facts about the run, shown as a row of cells under the title. */

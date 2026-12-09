@@ -126,19 +126,26 @@ interface LiveProps {
  * measure. Give it a new `key` for each report so all view state starts fresh.
  */
 export function PerformanceReport({report, children, onStatus, onCopyIdFallback, onExportCsv}: LiveProps) {
-  const [state, setState] = useState<AnalysisState>({status: 'loading'});
+  const [state, setState] = useState<AnalysisState>(
+    () => report.analysis ? {status: 'ready', analysis: report.analysis} : {status: 'loading'});
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState({open: false, version: 0});
   const [availableOnly, setAvailableOnly] = useState(false);
   const analysis = state.status === 'ready' ? state.analysis : null;
 
+  // The analysis normally arrives with the run. It is requested only when it did not, e.g. from an older server.
   useEffect(() => {
+    const sent = report.analysis;
+    if (sent) {
+      setState(current => current.status === 'ready' && current.analysis === sent ? current : {status: 'ready', analysis: sent});
+      return;
+    }
     const controller = new AbortController();
     getAnalysis(report.analysisUrl, controller.signal).then(
       result => { if (!controller.signal.aborted) setState({status: 'ready', analysis: result}); },
       () => { if (!controller.signal.aborted) setState({status: 'failed'}); });
     return () => controller.abort();
-  }, [report.analysisUrl]);
+  }, [report.analysisUrl, report.analysis]);
 
   // Print every section, including collapsed measure groups, under the report's title.
   useEffect(() => {

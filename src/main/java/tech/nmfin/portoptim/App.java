@@ -27,6 +27,14 @@ public final class App {
     private static final int MAX_RUN_BYTES = 8 * 1024 * 1024;
     private static final RunStore STORE = new RunStore();
     private static final Semaphore RUN_SLOTS = new Semaphore(3);
+    /** Analyses of the most recently used runs. A saved run never changes, so its analysis can be reused. */
+    private static final Map<String, PerformanceAnalysis.Result> ANALYSES = Collections.synchronizedMap(
+            new LinkedHashMap<>(16, .75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, PerformanceAnalysis.Result> eldest) {
+                    return size() > 32;
+                }
+            });
 
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "3000"));
@@ -56,7 +64,7 @@ public final class App {
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}")) {
                 String report = STORE.read(path.substring("/api/runs/".length()));
                 if (report == null) error(exchange, 404, "Run not found.");
-                else send(exchange, 200, "application/json", report.getBytes(StandardCharsets.UTF_8));
+                else send(exchange, 200, "application/json", withAnalysis(report, false).getBytes(StandardCharsets.UTF_8));
             } else if (method.equals("GET") && path.matches(PAGES)) {
                 // The React app picks the page from the path. Revalidate so a deploy's new asset names load.
                 exchange.getResponseHeaders().set("Cache-Control", "no-cache");
@@ -114,13 +122,7 @@ public final class App {
                 return;
             }
             var report = JSON.fromJson(saved, Portfolio.Report.class);
-            var dates = report.curve().stream().map(point -> LocalDate.parse(point.date())).toList();
-            var optimized = new PerformanceAnalysis.Series("Markowitz",
-                    report.curve().stream().map(Portfolio.Point::optimized).toList());
-            var benchmark = new PerformanceAnalysis.Series("Equal weight",
-                    report.curve().stream().map(Portfolio.Point::equalWeight).toList());
-            var analysis = PerformanceAnalysis.calculate(dates, List.of(optimized, benchmark),
-                    benchmark, report.periodsPerYear());
+            var analysis = analyze(report);
             if (path.endsWith(".xlsx")) {
                 var rows = report.curve().stream()
                         .map(point -> List.<Object>of(LocalDate.parse(point.date()), point.optimized(),
@@ -145,6 +147,44 @@ public final class App {
         }
     }
 
+    /** The analysis of a run's test period against equal weight, kept for the next request for the same run. */
+    private static PerformanceAnalysis.Result analyze(Portfolio.Report report) {
+        var cached = ANALYSES.get(report.id());
+        if (cached != null) return cached;
+        var dates = report.curve().stream().map(point -> LocalDate.parse(point.date())).toList();
+        var optimized = new PerformanceAnalysis.Series("Markowitz",
+                report.curve().stream().map(Portfolio.Point::optimized).toList());
+        var benchmark = new PerformanceAnalysis.Series("Equal weight",
+                report.curve().stream().map(Portfolio.Point::equalWeight).toList());
+        var analysis = PerformanceAnalysis.calculate(dates, List.of(optimized, benchmark),
+                benchmark, report.periodsPerYear());
+        ANALYSES.put(report.id(), analysis);
+        return analysis;
+    }
+
+    /**
+     * A saved report with its analysis added as "performance", so the page shows both from one response
+     * instead of waiting on a second request. If the analysis cannot be added, because it fails or every run
+     * slot is busy, the report is returned as saved and the page asks for the analysis separately.
+     *
+     * @param slotHeld whether the caller already holds a run slot
+     */
+    private static String withAnalysis(String saved, boolean slotHeld) {
+        boolean acquired = false;
+        try {
+            var report = JSON.fromJson(saved, Portfolio.Report.class);
+            if (!slotHeld && !ANALYSES.containsKey(report.id()) && !(acquired = RUN_SLOTS.tryAcquire())) return saved;
+            var body = JsonParser.parseString(saved).getAsJsonObject();
+            body.add("performance", JSON.toJsonTree(analyze(report)));
+            return JSON.toJson(body);
+        } catch (RuntimeException ex) {
+            System.err.println("Analysis not attached: " + ex.getClass().getSimpleName());
+            return saved;
+        } finally {
+            if (acquired) RUN_SLOTS.release();
+        }
+    }
+
     private static void create(HttpExchange exchange) throws Exception {
         var type = exchange.getRequestHeaders().getFirst("Content-Type");
         if (type == null || !type.split(";")[0].trim().equalsIgnoreCase("application/json")) {
@@ -165,7 +205,7 @@ public final class App {
             var report = Portfolio.run(request);
             var body = JSON.toJson(report);
             STORE.write(report.id(), body);
-            send(exchange, 201, "application/json", body.getBytes(StandardCharsets.UTF_8));
+            send(exchange, 201, "application/json", withAnalysis(body, true).getBytes(StandardCharsets.UTF_8));
         } finally {
             RUN_SLOTS.release();
         }
