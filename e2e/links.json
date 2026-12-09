@@ -1,0 +1,41 @@
+{
+  "note": "Public files that belong to other people, found in public GitHub code. They can change or disappear: when a case here fails, open its link in a browser before suspecting the app. `untick` lists columns that are not prices.",
+  "tables": [
+    {"id": "gsheet", "kind": "Google Sheet", "name": "Google Sheet of gold, MSCI World and bitcoin prices, sharing link",
+      "url": "https://docs.google.com/spreadsheets/d/1_yZ4LeEpkOAEgcSfUVGrL0rgHsrfFL5rQzZHpM4EzMA/edit?gid=448369947#gid=448369947",
+      "untick": ["GOLD_perc", "MSCI_WORLD_perc", "BITCOIN_perc"]},
+    {"id": "gsheet-export", "kind": "Google Sheet", "name": "The same Google Sheet, export link",
+      "url": "https://docs.google.com/spreadsheets/d/1_yZ4LeEpkOAEgcSfUVGrL0rgHsrfFL5rQzZHpM4EzMA/export?format=csv&gid=448369947",
+      "untick": ["GOLD_perc", "MSCI_WORLD_perc", "BITCOIN_perc"]},
+    {"id": "gsheet-stock", "kind": "Google Sheet", "name": "Google Sheet of one stock's daily prices",
+      "url": "https://docs.google.com/spreadsheets/d/1Sqf4OdzWkm_BkfnSw2YAMF_J7vEApKu3uJosyqNgPrE/edit#gid=0",
+      "untick": ["Volume"]},
+    {"id": "xlsx", "kind": "Excel", "name": "Excel workbook of seven asset classes",
+      "url": "https://github.com/liaskast/Jupyter-Notebook-Portfolio-Optimization/raw/master/Main/prices.xlsx"},
+    {"id": "xlsx-stock", "kind": "Excel", "name": "Excel workbook of one stock's daily prices",
+      "url": "https://raw.githubusercontent.com/swevswev/cs4375_dataset/main/stock_data.xlsx",
+      "untick": ["Volume"]},
+    {"id": "csv", "kind": "CSV", "name": "CSV of five stocks with the date column last",
+      "url": "https://raw.githubusercontent.com/plotly/datasets/master/stockdata.csv"},
+    {"id": "csv-20", "kind": "CSV", "name": "CSV of 20 stocks, first eight used",
+      "url": "https://raw.githubusercontent.com/PyPortfolio/PyPortfolioOpt/master/tests/resources/stock_prices.csv"},
+    {"id": "drive", "kind": "Google Drive", "name": "Google Drive file of four price series, sharing link",
+      "url": "https://drive.google.com/file/d/1gDidm5bJsCv9ls7rk5yNzFfc5Yu5uR1K/view?usp=sharing"},
+    {"id": "dropbox", "kind": "Dropbox", "name": "Dropbox file of three stocks, sharing link with dl=0",
+      "url": "https://www.dropbox.com/s/inw5s8x4pp0p0kh/historical_data.csv?dl=0",
+      "untick": ["INTC_Volume"]}
+  ],
+  "refused": [
+    {"id": "sheet-not-shared", "name": "Google Sheet that is not shared",
+      "url": "https://docs.google.com/spreadsheets/d/1AfCSrl98bNGE5_Iq-N6zYx5xmuCBpoEkiBCDQD5Keh4/edit#gid=0", "message": "Share the file"},
+    {"id": "sheet-no-prices", "name": "Google Sheet without dates or prices",
+      "url": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit#gid=0", "message": "Could not read the date"},
+    {"id": "web-page", "name": "Link to a web page", "url": "https://example.com/", "message": "web page"},
+    {"id": "missing-file", "name": "Link to a missing file",
+      "url": "https://raw.githubusercontent.com/plotly/datasets/master/no-such-file.csv", "message": "could not be opened"},
+    {"id": "not-https", "name": "Link without https", "url": "http://example.com/prices.csv", "message": "https://"},
+    {"id": "metadata", "name": "Link to the cloud metadata server",
+      "url": "https://metadata.google.internal/computeMetadata/v1/", "message": "private"},
+    {"id": "private-address", "name": "Link to a private address", "url": "https://10.0.0.1/prices.csv", "message": "private"}
+  ]
+}

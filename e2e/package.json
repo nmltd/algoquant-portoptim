@@ -1,0 +1,9 @@
+{
+  "name": "portoptim-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks of uploaded and linked prices. Drives the installed Chrome; no browser is downloaded.",
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}
