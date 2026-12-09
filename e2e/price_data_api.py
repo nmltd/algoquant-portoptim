@@ -59,8 +59,10 @@ def expect_table(case, status, table, columns=None, values=None, untick=()):
         return record(case, False, 'expected columns %s; ' % columns + detail)
     for name, wanted in (values or {}).items():
         got = next(c['values'] for c in table['columns'] if c['name'] == name)
+        if len(got) != len(wanted):
+            return record(case, False, '%s: read %d prices, expected %d' % (name, len(got), len(wanted)))
         wrong = [(i, g, w) for i, (g, w) in enumerate(zip(got, wanted)) if g is None or abs(g - w) > 1e-9]
-        if wrong or len(got) != len(wanted):
+        if wrong:
             return record(case, False, '%s: %d of %d prices read wrongly, e.g. row %d read %s for %s'
                           % ((name, len(wrong), len(wanted)) + wrong[0]))
     chosen = [n for n in names if n not in untick][:MAX_ASSETS]

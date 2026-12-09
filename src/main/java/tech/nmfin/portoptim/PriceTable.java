@@ -38,9 +38,12 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
         boolean excel = startsWith(bytes, 0x50, 0x4B, 0x03, 0x04);
         if (startsWith(bytes, 0xD0, 0xCF, 0x11, 0xE0))
             throw new IllegalArgumentException("Old .xls workbooks are not supported. Save the file as .xlsx or .csv.");
-        if (excel) return fromRows(name, Xlsx.read(bytes), true, false);
+        if (excel) {
+            var book = Xlsx.read(bytes);
+            return fromRows(name, book.rows(), book.date1904() ? Dates.EXCEL_1904_EPOCH : Dates.EXCEL_EPOCH, false);
+        }
         var csv = Csv.read(bytes);
-        return fromRows(name, csv.rows(), false, csv.delimiter() == ';');
+        return fromRows(name, csv.rows(), null, csv.delimiter() == ';');
     }
 
     private static boolean startsWith(byte[] bytes, int... prefix) {
@@ -51,8 +54,12 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
 
     // ---- Table assembly -------------------------------------------------------------------------------------
 
-    /** @param semicolons whether the file separates cells with semicolons, as files with decimal commas do */
-    private static PriceTable fromRows(String name, List<List<String>> rows, boolean excel, boolean semicolons) {
+    /**
+     * @param serials    the day Excel counts date serial numbers from, or null for a CSV file, whose numbers are
+     *                   never dates
+     * @param semicolons whether the file separates cells with semicolons, as files with decimal commas do
+     */
+    private static PriceTable fromRows(String name, List<List<String>> rows, LocalDate serials, boolean semicolons) {
         int headerIndex = 0;
         while (headerIndex < rows.size() && blank(rows.get(headerIndex))) headerIndex++;
         if (headerIndex == rows.size()) throw new IllegalArgumentException("The file has no rows.");
@@ -66,7 +73,7 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             allRows.add(rows.get(r));
             if (allRows.size() > MAX_ROWS) throw new IllegalArgumentException("The file has more than " + MAX_ROWS + " rows.");
         }
-        int dateColumn = dateColumn(header, allRows, excel);
+        int dateColumn = dateColumn(header, allRows, serials);
         List<String> rawDates = new ArrayList<>();
         List<List<String>> body = new ArrayList<>();
         for (List<String> row : allRows) {
@@ -75,7 +82,7 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             body.add(row);
         }
         if (body.size() < 3) throw new IllegalArgumentException("The file needs a header row and at least three rows of prices.");
-        List<LocalDate> parsedDates = Dates.parseColumn(rawDates, excel);
+        List<LocalDate> parsedDates = Dates.parseColumn(rawDates, serials);
 
         List<String> warnings = new ArrayList<>();
         List<String> names = columnNames(header);
@@ -134,25 +141,32 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
     }
 
     /**
-     * The column holding dates: one whose header says so, else the first column, else any column of written
-     * dates. Excel serial numbers only count in the first two cases, since prices are numbers too.
+     * The column holding dates: one headed "Date" or similar, else the first column, else one whose header
+     * mentions a time or period, else any column of written dates. Excel serial numbers only count in the first
+     * two cases, since prices are numbers too: a "Day high" column of prices must not be taken for dates.
      */
-    private static int dateColumn(List<String> header, List<List<String>> rows, boolean excel) {
+    private static int dateColumn(List<String> header, List<List<String>> rows, LocalDate serials) {
         int width = header.size();
         for (List<String> row : rows) width = Math.max(width, row.size());
         for (int c = 0; c < width; c++)
-            if (cell(header, c).toLowerCase(Locale.ROOT).matches(".*\\b(date|time|day|period|timestamp)\\b.*") && datesIn(rows, c, excel)) return c;
-        if (datesIn(rows, 0, excel)) return 0;
-        for (int c = 1; c < width; c++) if (datesIn(rows, c, false)) return c;
+            if (headed(header, c, "date|datum|datetime|timestamp") && datesIn(rows, c, serials)) return c;
+        if (datesIn(rows, 0, serials)) return 0;
+        for (int c = 0; c < width; c++)
+            if (headed(header, c, "time|day|period|when") && datesIn(rows, c, null)) return c;
+        for (int c = 1; c < width; c++) if (datesIn(rows, c, null)) return c;
         return 0; // Report the problem against the first column.
     }
 
-    private static boolean datesIn(List<List<String>> rows, int column, boolean excel) {
+    private static boolean headed(List<String> header, int column, String words) {
+        return cell(header, column).toLowerCase(Locale.ROOT).matches(".*\\b(" + words + ")\\b.*");
+    }
+
+    private static boolean datesIn(List<List<String>> rows, int column, LocalDate serials) {
         List<String> values = new ArrayList<>();
         for (List<String> row : rows) if (!cell(row, column).isEmpty()) values.add(cell(row, column));
         if (values.size() < 3) return false;
         try {
-            Dates.parseColumn(values, excel);
+            Dates.parseColumn(values, serials);
             return true;
         } catch (IllegalArgumentException ex) {
             return false;
@@ -166,16 +180,26 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             String base = cleanName(cell(header, c));
             if (base.isEmpty()) base = "Column " + (c + 1);
             String name = base;
-            for (int n = 2; !used.add(name.toLowerCase(Locale.ROOT)); n++) name = base + " (" + n + ")";
+            for (int n = 2; !used.add(name.toLowerCase(Locale.ROOT)); n++) {
+                String suffix = " (" + n + ")";
+                name = cut(base, MAX_NAME - suffix.length()) + suffix;
+            }
             names.add(name);
         }
         return names;
     }
 
-    /** A column name safe to show and to put in a CSV: no control characters or leading formula signs. */
+    /**
+     * A column name safe to show and to put in a CSV: no control characters or leading formula signs. Cleaning
+     * a cleaned name changes nothing, so a run can check the names it is sent against this.
+     */
     static String cleanName(String raw) {
-        String name = raw.replaceAll("[\\p{Cntrl}\\s]+", " ").trim().replaceFirst("^[=+\\-@]+", "").trim();
-        return name.length() > MAX_NAME ? name.substring(0, MAX_NAME).trim() : name;
+        String name = raw.replaceAll("[\\p{Cntrl}\\s]+", " ").replaceFirst("^[=+\\-@ ]+", "").trim();
+        return cut(name, MAX_NAME);
+    }
+
+    private static String cut(String name, int length) {
+        return name.length() > length ? name.substring(0, length).trim() : name;
     }
 
     static String fileLabel(String name) {
@@ -285,10 +309,17 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
                 .map(pattern -> new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern)
                         .toFormatter(Locale.ENGLISH))
                 .toList();
-        private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
+        /** Day 0 of Excel's usual date system, which counts the 1900 leap day that never was. */
+        static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
+        /** Day 0 of the 1904 date system that workbooks from older Mac versions of Excel use. */
+        static final LocalDate EXCEL_1904_EPOCH = LocalDate.of(1904, 1, 1);
 
-        /** Parses a whole date column, so that day-first and month-first dates can be told apart. */
-        static List<LocalDate> parseColumn(List<String> raw, boolean excel) {
+        /**
+         * Parses a whole date column, so that day-first and month-first dates can be told apart.
+         *
+         * @param serials the day Excel serial numbers count from, or null when numbers are not dates
+         */
+        static List<LocalDate> parseColumn(List<String> raw, LocalDate serials) {
             boolean dayFirst = false, monthFirst = false;
             for (String text : raw) {
                 Matcher m = NUMERIC.matcher(stripTime(text));
@@ -300,7 +331,7 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
                 throw new IllegalArgumentException("The date column mixes day-first and month-first dates. Use YYYY-MM-DD.");
             List<LocalDate> dates = new ArrayList<>(raw.size());
             for (int i = 0; i < raw.size(); i++) {
-                LocalDate date = parse(raw.get(i), excel, dayFirst, monthFirst);
+                LocalDate date = parse(raw.get(i), serials, dayFirst, monthFirst);
                 if (date == null)
                     throw new IllegalArgumentException("Could not read the date “" + raw.get(i) + "” in data row " + (i + 1)
                             + ". Put dates in the first column, for example 2024-01-31.");
@@ -313,7 +344,7 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             return text.trim().replaceFirst("^(\\S+?)(?:[T ]\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)$", "$1");
         }
 
-        private static LocalDate parse(String text, boolean excel, boolean dayFirst, boolean monthFirst) {
+        private static LocalDate parse(String text, LocalDate serials, boolean dayFirst, boolean monthFirst) {
             String value = stripTime(text);
             try {
                 Matcher m = ISO.matcher(value);
@@ -329,9 +360,9 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
                     return dayFirst ? LocalDate.of(Integer.parseInt(m.group(3)), second, first)
                             : LocalDate.of(Integer.parseInt(m.group(3)), first, second);
                 }
-                if (excel && SERIAL.matcher(value).matches()) {
+                if (serials != null && SERIAL.matcher(value).matches()) {
                     double serial = Double.parseDouble(value);
-                    if (serial >= 1 && serial < 200_000) return EXCEL_EPOCH.plusDays((long) Math.floor(serial));
+                    if (serial >= 1 && serial < 200_000) return serials.plusDays((long) Math.floor(serial));
                 }
                 for (DateTimeFormatter format : NAMED) {
                     try { return LocalDate.parse(value, format); } catch (DateTimeParseException ignored) { /* next */ }
@@ -414,14 +445,19 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             XML.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
         }
 
-        static List<List<String>> read(byte[] bytes) {
+        /** The cells of the first worksheet, and whether the workbook counts dates from 1904. */
+        record Book(List<List<String>> rows, boolean date1904) {}
+
+        private record Workbook(String firstSheet, boolean date1904) {}
+
+        static Book read(byte[] bytes) {
             Map<String, byte[]> parts = unzip(bytes);
             try {
-                String sheet = firstSheet(parts);
-                byte[] content = parts.get(sheet);
+                Workbook book = workbook(parts);
+                byte[] content = parts.get(book.firstSheet());
                 if (content == null) throw new IllegalArgumentException("The workbook has no worksheet.");
                 List<String> shared = parts.containsKey("xl/sharedStrings.xml") ? sharedStrings(parts.get("xl/sharedStrings.xml")) : List.of();
-                return cells(content, shared);
+                return new Book(cells(content, shared), book.date1904());
             } catch (XMLStreamException ex) {
                 throw new IllegalArgumentException("The Excel file could not be read. Save it again as .xlsx or .csv.");
             }
@@ -454,12 +490,20 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
             return content;
         }
 
-        /** The worksheet listed first in the workbook, which is the first tab a reader sees. */
-        private static String firstSheet(Map<String, byte[]> parts) throws XMLStreamException {
+        /**
+         * The worksheet listed first in the workbook, which is the first tab a reader sees, and the workbook's
+         * date system from {@code <workbookPr date1904="1"/>}, which comes before the list of sheets.
+         */
+        private static Workbook workbook(Map<String, byte[]> parts) throws XMLStreamException {
             String relationship = null;
+            boolean date1904 = false;
             XMLStreamReader book = XML.createXMLStreamReader(new ByteArrayInputStream(parts.get("xl/workbook.xml")));
             while (book.hasNext()) {
-                if (book.next() == XMLStreamConstants.START_ELEMENT && book.getLocalName().equals("sheet")) {
+                if (book.next() != XMLStreamConstants.START_ELEMENT) continue;
+                if (book.getLocalName().equals("workbookPr")) {
+                    String flag = book.getAttributeValue(null, "date1904");
+                    date1904 = "1".equals(flag) || "true".equalsIgnoreCase(flag);
+                } else if (book.getLocalName().equals("sheet")) {
                     for (int i = 0; i < book.getAttributeCount(); i++)
                         if (book.getAttributeLocalName(i).equals("id")) relationship = book.getAttributeValue(i);
                     break;
@@ -472,11 +516,11 @@ record PriceTable(String name, List<LocalDate> dates, List<PriceTable.Column> co
                     if (reader.next() == XMLStreamConstants.START_ELEMENT && reader.getLocalName().equals("Relationship")
                             && relationship.equals(reader.getAttributeValue(null, "Id"))) {
                         String target = reader.getAttributeValue(null, "Target");
-                        return target.startsWith("/") ? target.substring(1) : "xl/" + target;
+                        return new Workbook(target.startsWith("/") ? target.substring(1) : "xl/" + target, date1904);
                     }
                 }
             }
-            return "xl/worksheets/sheet1.xml";
+            return new Workbook("xl/worksheets/sheet1.xml", date1904);
         }
 
         private static List<String> sharedStrings(byte[] content) throws XMLStreamException {

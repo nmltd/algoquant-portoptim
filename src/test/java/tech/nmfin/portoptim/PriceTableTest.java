@@ -24,10 +24,15 @@ public final class PriceTableTest {
         dropsTextColumnsAndWarnsAboutGaps();
         readsXlsxWithSerialDates();
         readsXlsxWithSharedStringsAndTextDates();
+        readsXlsxIn1904DateSystem();
+        keepsSerialDatesOutOfLooselyNamedColumns();
+        namesColumnsSoThatRunsAcceptThem();
         rejectsOldExcelAndTooFewColumns();
         rewritesSharingLinks();
+        keepsEncodedLinksAndNames();
         blocksPrivateAddresses();
         validatesCustomRuns();
+        acceptsDataEndingOnTheUsersToday();
         infersPeriodsPerYear();
         System.out.println("PriceTableTest passed");
     }
@@ -135,6 +140,47 @@ public final class PriceTableTest {
         check(table.dates().get(1).equals(LocalDate.of(2024, 5, 2)), "text dates");
     }
 
+    private static byte[] workbook(String workbookXml, String sheetRows) throws Exception {
+        var out = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(out)) {
+            put(zip, "xl/workbook.xml", workbookXml);
+            put(zip, "xl/worksheets/sheet1.xml", "<worksheet><sheetData>" + sheetRows + "</sheetData></worksheet>");
+        }
+        return out.toByteArray();
+    }
+
+    private static String row(int r, String a, String b, String c) {
+        return "<row r=\"" + r + "\"><c r=\"A" + r + "\"" + a + "</c><c r=\"B" + r + "\"" + b + "</c><c r=\"C" + r + "\"" + c + "</c></row>";
+    }
+
+    private static void readsXlsxIn1904DateSystem() throws Exception {
+        // Older Mac Excel counts from 1904-01-01, so 2024-01-02 is serial 43831 there, not 45293.
+        String rows = row(1, " t=\"inlineStr\"><is><t>Date</t></is>", " t=\"inlineStr\"><is><t>A</t></is>", " t=\"inlineStr\"><is><t>B</t></is>");
+        for (int i = 0; i < 3; i++) rows += row(i + 2, "><v>" + (43831 + i) + "</v>", "><v>" + (10 + i) + "</v>", "><v>" + (20 + i) + "</v>");
+        var mac = PriceTable.parse("mac.xlsx", workbook("<workbook><workbookPr date1904=\"1\"/><sheets><sheet name=\"S\"/></sheets></workbook>", rows));
+        check(mac.dates().getFirst().equals(LocalDate.of(2024, 1, 2)), "1904 dates " + mac.dates());
+        var usual = PriceTable.parse("pc.xlsx", workbook("<workbook><sheets><sheet name=\"S\"/></sheets></workbook>", rows));
+        check(usual.dates().getFirst().equals(LocalDate.of(2020, 1, 1)), "1900 dates " + usual.dates());
+    }
+
+    private static void keepsSerialDatesOutOfLooselyNamedColumns() throws Exception {
+        // "Day High" holds prices, which also read as serial numbers; the dates are in the first column.
+        String rows = row(1, " t=\"inlineStr\"><is><t>Datum</t></is>", " t=\"inlineStr\"><is><t>Day High</t></is>", " t=\"inlineStr\"><is><t>Close</t></is>");
+        for (int i = 0; i < 3; i++) rows += row(i + 2, "><v>" + (45293 + i) + "</v>", "><v>" + (180.5 + i) + "</v>", "><v>" + (179 + i) + "</v>");
+        var table = PriceTable.parse("day.xlsx", workbook("<workbook><sheets><sheet name=\"S\"/></sheets></workbook>", rows));
+        check(table.dates().getFirst().equals(LocalDate.of(2024, 1, 2)), "dates from the first column " + table.dates());
+        check(table.columns().stream().map(PriceTable.Column::name).toList().equals(List.of("Day High", "Close")), "Day High stays a price column");
+    }
+
+    private static void namesColumnsSoThatRunsAcceptThem() {
+        String longName = "Total return index of a very long described fund share class"; // 60 characters
+        var table = PriceTable.parse("long.csv", bytes("Date," + longName + "," + longName + ",- -Gold\n2024-01-02,1,2,3\n2024-01-03,1,2,3\n2024-01-04,1,2,3\n"));
+        var names = table.columns().stream().map(PriceTable.Column::name).toList();
+        check(names.get(1).endsWith(" (2)") && names.get(1).length() <= 60, "suffixed name " + names.get(1));
+        check(names.get(2).equals("Gold"), "formula signs and spaces " + names.get(2));
+        for (String name : names) check(PriceTable.cleanName(name).equals(name), "name a run accepts: " + name);
+    }
+
     private static void rejectsOldExcelAndTooFewColumns() {
         fails(() -> PriceTable.parse("old.xls", new byte[]{(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, 0, 0}), "Old .xls");
         fails(() -> PriceTable.parse("one.csv", bytes("Date,A\n2024-01-02,1\n2024-01-03,2\n2024-01-04,3\n")), "Found 1 price column");
@@ -157,6 +203,17 @@ public final class PriceTableTest {
         fails(() -> RemoteData.normalize("https://example.com:8443/prices.csv"), "custom port");
         fails(() -> RemoteData.normalize("file:///etc/passwd"), "https://");
         fails(() -> RemoteData.normalize("  "), "Paste a link");
+    }
+
+    private static void keepsEncodedLinksAndNames() {
+        String signed = "https://acct.blob.core.windows.net/c/my%20prices.csv?sv=2024&sig=ab%2Bcd%3D";
+        check(RemoteData.normalize(signed).toString().equals(signed), "signed link " + RemoteData.normalize(signed));
+        check(RemoteData.normalize("https://Example.com:443/a.csv").toString().equals("https://example.com:443/a.csv"), "explicit port");
+        check(RemoteData.redirect(URI.create("https://example.com/a"), "/files/my prices.csv").toString()
+                .equals("https://example.com/files/my%20prices.csv"), "redirect with a space");
+        fails(() -> RemoteData.redirect(URI.create("https://example.com/a"), "https://exa mple.com/[x"), "could not be read");
+        check(RemoteData.percentDecode("A+B%20prices.csv").equals("A+B prices.csv"), "plus kept");
+        check(RemoteData.percentDecode("100%.csv").equals("100%.csv"), "malformed escape kept");
     }
 
     private static void blocksPrivateAddresses() throws Exception {
@@ -195,6 +252,22 @@ public final class PriceTableTest {
         fails(() -> new Portfolio.Request("custom", List.of("Asset A", "Asset B"), dates.getFirst(), dates.getFirst().plusDays(10), 10, .7, data).validate(), "at least 45 days");
         // Market-data runs are unchanged.
         new Portfolio.Request("yahoo", List.of("AAPL", "MSFT"), LocalDate.of(2020, 1, 1), LocalDate.of(2024, 1, 1), 10, .7, null).validate();
+    }
+
+    private static void acceptsDataEndingOnTheUsersToday() {
+        // East of UTC, the user's today is tomorrow in UTC for part of the day.
+        LocalDate end = LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1);
+        var dates = new ArrayList<LocalDate>();
+        var a = new ArrayList<Double>();
+        var b = new ArrayList<Double>();
+        for (int i = 59; i >= 0; i--) {
+            dates.add(end.minusDays(i));
+            a.add(100.0 + i);
+            b.add(50.0 + i % 5);
+        }
+        var data = new Portfolio.CustomData("today.csv", dates, Map.of("A", a, "B", b));
+        new Portfolio.Request("custom", List.of("A", "B"), dates.getFirst(), end, 10, .7, data).validate();
+        fails(() -> new Portfolio.Request("custom", List.of("A", "B"), dates.getFirst(), end.plusDays(1), 10, .7, data).validate(), "at least 45 days");
     }
 
     private static void infersPeriodsPerYear() {
