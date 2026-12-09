@@ -42,8 +42,55 @@ public final class App {
         var server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 32);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", App::handle);
+        warmUp();
         server.start();
         System.out.println("PortOptim on port " + port);
+    }
+
+    /**
+     * Loads what the first request would otherwise wait for, before the port opens and Cloud Run sends traffic:
+     * AlgoQuant's optimizer and the performance measures, on a small made-up run that is not saved, and the
+     * Cloud Storage token and connection. A new instance took about 4.5 s to answer its first report without
+     * this. A failure or a slow step only costs the head start, never the server.
+     */
+    private static void warmUp() {
+        long started = System.nanoTime();
+        var task = Thread.ofPlatform().daemon().name("warm-up").start(() -> {
+            warmStep("storage", () -> STORE.read("00000000-0000-0000-0000-000000000000"));
+            warmStep("optimizer and measures", () -> {
+                var dates = new ArrayList<LocalDate>();
+                var a = new ArrayList<Double>();
+                var b = new ArrayList<Double>();
+                for (int i = 0; i < 120; i++) {
+                    dates.add(LocalDate.of(2024, 1, 1).plusDays(i));
+                    a.add(100 * Math.pow(1.001, i) * (1 + .02 * Math.sin(i)));
+                    b.add(50 * Math.pow(1.0005, i) * (1 + .03 * Math.cos(.7 * i)));
+                }
+                var request = new Portfolio.Request("custom", List.of("A", "B"), dates.getFirst(), dates.getLast(), 10, .7,
+                        new Portfolio.CustomData("warm-up", dates, Map.of("A", a, "B", b)));
+                var report = Portfolio.run(request);
+                gzip(JSON.toJson(report).getBytes(StandardCharsets.UTF_8));
+                gzip(JSON.toJson(analysisOf(report)).getBytes(StandardCharsets.UTF_8));
+                return null;
+            });
+        });
+        try {
+            if (!task.join(java.time.Duration.ofSeconds(30))) System.err.println("Warm-up still running; starting anyway.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        System.out.println("Warm-up took " + (System.nanoTime() - started) / 1_000_000 + " ms");
+    }
+
+    /** Runs one warm-up step; anything it throws, such as a missing licence, is logged and skipped. */
+    private static void warmStep(String name, Callable<?> step) {
+        try {
+            step.call();
+        } catch (VirtualMachineError ex) {
+            throw ex;
+        } catch (Throwable ex) {
+            System.err.println("Warm-up skipped " + name + ": " + ex.getClass().getSimpleName());
+        }
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
@@ -156,15 +203,18 @@ public final class App {
     private static PerformanceAnalysis.Result analyze(Portfolio.Report report) {
         var cached = ANALYSES.get(report.id());
         if (cached != null) return cached;
+        var analysis = analysisOf(report);
+        ANALYSES.put(report.id(), analysis);
+        return analysis;
+    }
+
+    private static PerformanceAnalysis.Result analysisOf(Portfolio.Report report) {
         var dates = report.curve().stream().map(point -> LocalDate.parse(point.date())).toList();
         var optimized = new PerformanceAnalysis.Series("Markowitz",
                 report.curve().stream().map(Portfolio.Point::optimized).toList());
         var benchmark = new PerformanceAnalysis.Series("Equal weight",
                 report.curve().stream().map(Portfolio.Point::equalWeight).toList());
-        var analysis = PerformanceAnalysis.calculate(dates, List.of(optimized, benchmark),
-                benchmark, report.periodsPerYear());
-        ANALYSES.put(report.id(), analysis);
-        return analysis;
+        return PerformanceAnalysis.calculate(dates, List.of(optimized, benchmark), benchmark, report.periodsPerYear());
     }
 
     /**
@@ -288,15 +338,19 @@ public final class App {
      * JSON and the page's script about 300 kB; both shrink to a fraction, which is most of the wait on a slow
      * or distant connection. Workbooks are already compressed and small bodies are not worth it.
      */
+    private static byte[] gzip(byte[] body) throws IOException {
+        var packed = new ByteArrayOutputStream(body.length / 4);
+        try (var gzip = new GZIPOutputStream(packed)) {
+            gzip.write(body);
+        }
+        return packed.toByteArray();
+    }
+
     private static void send(HttpExchange exchange, int status, String type, byte[] body) throws IOException {
         exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
         exchange.getResponseHeaders().add("Vary", "Accept-Encoding");
         if (body.length >= 1024 && !type.equals(SpreadsheetWorkbook.MIME) && acceptsGzip(exchange)) {
-            var packed = new ByteArrayOutputStream(body.length / 4);
-            try (var gzip = new GZIPOutputStream(packed)) {
-                gzip.write(body);
-            }
-            body = packed.toByteArray();
+            body = gzip(body);
             exchange.getResponseHeaders().set("Content-Encoding", "gzip");
         }
         exchange.sendResponseHeaders(status, body.length);
