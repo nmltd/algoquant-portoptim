@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {formatValue, measureLabel, readable, weight} from './format';
+import {day, formatValue, measureLabel, month, readable, shortDay, weight} from './format';
 import {csv} from './download';
 
 describe('formatValue', () => {
@@ -52,10 +52,23 @@ describe('csv', () => {
   });
 });
 
+describe('dates', () => {
+  it('prints three-letter months, September included', () => {
+    expect(day('2025-09-04')).toBe('4 Sep 2025');
+    expect(month('2025-09-04')).toBe('Sep 2025');
+    expect(shortDay('2024-11-04')).toBe('4 Nov');
+  });
+});
+
 describe('weight', () => {
   it('prints a tiny negative weight as zero, not minus zero', () => {
     expect(weight(-0.00001)).toBe(weight(0));
     expect(weight(0.3243)).toContain('32.43');
     expect(weight(-0.25)).toMatch(/^[-−]25/);
+  });
+
+  it('always prints two decimal places, so a column of weights lines up', () => {
+    expect(weight(0.098)).toBe('9.80%');
+    expect(weight(0)).toBe('0.00%');
   });
 });

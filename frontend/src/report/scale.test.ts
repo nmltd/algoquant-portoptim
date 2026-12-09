@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {niceTicks, stepDecimals} from './scale';
+import {niceTicks, rangeTicks, stepDecimals} from './scale';
 
 describe('niceTicks', () => {
   it('starts at zero for positive values and leaves room above the largest', () => {
@@ -24,6 +24,18 @@ describe('niceTicks', () => {
     const steps = ticks.slice(1).map((tick, i) => Number((tick - ticks[i]).toFixed(10)));
     expect(new Set(steps).size).toBe(1);
     expect(niceTicks(0, 0).length).toBeGreaterThan(1);
+  });
+});
+
+describe('rangeTicks', () => {
+  it('gives round values inside a range that does not start at zero', () => {
+    expect(rangeTicks(0.78, 1.73)).toEqual([0.8, 1, 1.2, 1.4, 1.6]);
+    expect(rangeTicks(-0.31, 0.02)).toEqual([-0.3, -0.2, -0.1, 0]);
+  });
+
+  it('always has at least two values, and one for a flat range', () => {
+    expect(rangeTicks(1.001, 1.009).length).toBeGreaterThan(1);
+    expect(rangeTicks(1, 1)).toEqual([1]);
   });
 });
 

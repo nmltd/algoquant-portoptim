@@ -100,7 +100,7 @@ function ReportHeading({report, live, actions, status}: {
       </div>
       {actions}
     </div>
-    {report.facts && <dl className="facts">{report.facts.map(fact => <div key={fact.label}>
+    {report.facts && <dl className={'facts cells-' + report.facts.length}>{report.facts.map(fact => <div key={fact.label}>
       <dt>{fact.label}</dt><dd>{fact.value}</dd>{fact.note && <dd className="fact-note">{fact.note}</dd>}
     </div>)}</dl>}
     {/* On screen the run is identified by the address bar and Copy ID; printed and downloaded copies carry it here. */}
@@ -252,10 +252,12 @@ export function PerformanceReport({report, children, onStatus, onCopyIdFallback,
               <button type="button" aria-pressed={availableOnly} onClick={() => setAvailableOnly(true)}>Available only</button>
             </div>
             <span className="toolbar-spacer"/>
-            <button id="expand-all" type="button" className="btn small" aria-controls="library-measures" disabled={!analysis}
-              onClick={() => setAllGroups(true)}>Expand all</button>
-            <button id="collapse-all" type="button" className="btn small" aria-controls="library-measures" disabled={!analysis}
-              onClick={() => setAllGroups(false)}>Collapse all</button>
+            <span className="button-pair">
+              <button id="expand-all" type="button" className="btn small" aria-controls="library-measures" disabled={!analysis}
+                onClick={() => setAllGroups(true)}>Expand all</button>
+              <button id="collapse-all" type="button" className="btn small" aria-controls="library-measures" disabled={!analysis}
+                onClick={() => setAllGroups(false)}>Collapse all</button>
+            </span>
           </div>
           <p id="measure-count" className="hint" aria-live="polite">{analysis && measureCount(analysis.accounts, query.trim().toLowerCase(), availableOnly)}</p>
           <div id="library-measures">

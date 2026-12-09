@@ -17,7 +17,7 @@ const tiles: TileSpec[] = [
   {key: 'totalReturn', label: 'Total return', unit: 'fraction', better: 'higher', signed: true,
     note: 'Total gain over the test period'},
   {key: 'annualReturn', label: 'Annualized return', unit: 'fraction', better: 'higher', signed: true,
-    note: 'Average yearly growth over the test period (CAGR)'},
+    note: 'Total return scaled to one year of trading periods'},
   {key: 'volatility', label: 'Volatility', unit: 'fraction', better: 'lower',
     note: 'Annualized standard deviation of returns'},
   {key: 'sharpe', label: 'Sharpe ratio', unit: 'ratio', better: 'higher',
@@ -41,7 +41,7 @@ export function KpiTiles({report}: {report: ReportView}) {
       const text = tile.unit === 'fraction' ? pp(value - other) : (value > other ? '+' : '') + decimal(value - other);
       delta = <span className={'delta ' + (better ? 'good' : 'bad')}
         title={name + ' is ' + (better ? 'better' : 'worse') + ' than ' + benchmarkName}>
-        {better ? '▲' : '▼'} {text}<span className="visually-hidden">{better ? ', better' : ', worse'}</span>
+        {value > other ? '▲' : '▼'} {text}<span className="visually-hidden">{better ? ', better' : ', worse'}</span>
       </span>;
     }
     return <div key={tile.key} className="card kpi" title={tile.note}>

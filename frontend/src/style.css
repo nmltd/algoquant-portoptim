@@ -71,7 +71,7 @@ footer span{padding:0 5px}
 @keyframes pulse{to{opacity:.35}}
 
 /* Buttons and chips */
-button,input,select{font:inherit}
+button,input,select,textarea{font:inherit}
 .btn,button.chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:6px 14px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:#fff;color:var(--teal);font-size:var(--fs-base);font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
 .btn:hover,button.chip:hover{background:var(--teal-soft);border-color:var(--teal-line)}
 .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -93,8 +93,9 @@ button.chip[aria-pressed=true]{background:var(--teal-soft);border-color:var(--te
 
 /* Forms */
 label{display:block;font-size:var(--fs-sm);font-weight:600;margin:14px 0 6px;color:var(--ink-2)}
-input,select{display:block;width:100%;min-width:0;min-height:40px;padding:6px 12px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:#fff;color:var(--ink);font-size:var(--fs-base)}
-input:hover,select:hover{border-color:#b8c6d3}
+input,select,textarea{display:block;width:100%;min-width:0;min-height:40px;padding:6px 12px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:#fff;color:var(--ink);font-size:var(--fs-base)}
+input:hover,select:hover,textarea:hover{border-color:#b8c6d3}
+textarea{padding:9px 12px;line-height:1.45;resize:vertical}
 small{display:block;color:var(--muted);font-size:var(--fs-xs);margin-top:6px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .inline-field{display:flex;gap:8px}
@@ -300,7 +301,7 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .chart-tip .tip-date{font-weight:700;fill:var(--ink)}
 .chart-tip .tip-value{font-family:var(--mono);font-weight:700;fill:var(--ink)}
 .chart-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin-top:14px}
-#chart-values{font-family:var(--mono);font-size:var(--fs-sm);color:var(--ink-2)}
+#chart-values{font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--ink-2)}
 
 /* Comparison charts */
 .comparison-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--gap)}
@@ -330,10 +331,12 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .measure-stats{grid-auto-columns:minmax(0,1fr)}
 .measure-stats dd.mono{font-size:var(--fs-xl);font-weight:700}
 .measure-toolbar{gap:8px}
-.search{position:relative;flex:0 1 320px;margin:0}
+.search{position:relative;flex:1 1 220px;max-width:320px;margin:0}
 .search .icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint)}
 .search input{padding-left:36px;min-height:38px}
 .toolbar-spacer{flex:1}
+/* Two buttons that belong together stay on one line when the toolbar wraps. */
+.button-pair{display:inline-flex;gap:8px;flex:none}
 #measure-count{margin:16px 0 12px;font-variant-numeric:tabular-nums}
 .measure-group{border:1px solid var(--line);border-radius:var(--radius-sm);margin-top:12px;overflow:hidden;background:#fff}
 .measure-group summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 18px;background:var(--soft);font-size:var(--fs-md);font-weight:600;list-style:none;cursor:pointer}
@@ -444,6 +447,10 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
   .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
   .kpi{grid-column:span 2}
   .kpi:nth-child(n+4){grid-column:span 3}
+  /* The five run facts follow the tiles: three above two, so a date range stays on one line. */
+  .facts.cells-5{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .facts.cells-5>div{grid-column:span 2}
+  .facts.cells-5>div:nth-child(n+4){grid-column:span 3}
 }
 @media(max-width:960px){
   .workspace{grid-template-columns:1fr}
@@ -456,7 +463,8 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpi,.kpi:nth-child(n+4){grid-column:auto}
   .kpi:last-child{grid-column:1/-1}
-  .facts{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts,.facts.cells-5{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts.cells-5>div,.facts.cells-5>div:nth-child(n+4){grid-column:auto}
   .strip-cells{grid-template-columns:repeat(2,minmax(0,1fr))}
   .strip-cell:nth-child(odd){border-left:0}
   .strip-cell:nth-child(4){border-left:1px solid var(--line)}
