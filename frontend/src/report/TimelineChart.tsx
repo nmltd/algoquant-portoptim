@@ -1,13 +1,27 @@
-import {useId, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
+import {useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
 import {SectionCard} from '../components/Card';
 import {day, month, pct, seriesColors, shortDay} from '../lib/format';
 import type {ReportPoint, ReportView} from '../types';
 import {rangeTicks, stepDecimals} from './scale';
-import {moveWindow, PLOT_BOTTOM, PLOT_LEFT, PLOT_TOP, PLOT_WIDTH, pointAt, timelineScale, VIEW_HEIGHT, VIEW_WIDTH,
-  type HistoryAction, type TimelineField} from './timeline';
+import {moveWindow, NARROW, pointAt, timelineScale, WIDE, type ChartGeometry, type HistoryAction,
+  type TimelineField} from './timeline';
 
-const VIEW_BOX = '0 0 ' + VIEW_WIDTH + ' ' + VIEW_HEIGHT;
-const PLOT_RIGHT = PLOT_LEFT + PLOT_WIDTH;
+const viewBox = (g: ChartGeometry) => '0 0 ' + g.viewWidth + ' ' + g.viewHeight;
+const PHONE = '(max-width: 640px)';
+
+/** Whether the page is phone-width, following the window as it resizes. */
+function usePhoneWidth() {
+  const [phone, setPhone] = useState(() => window.matchMedia?.(PHONE).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE);
+    if (!query) return;
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return phone;
+}
 const DRAWDOWN_COLOR = '#c2410c';
 
 const fieldText = {
@@ -22,9 +36,9 @@ const pointValue = (field: TimelineField, value: number) => field === 'nav' ? '$
 const lineColor = (field: TimelineField, series: number) =>
   field === 'drawdown' && series === 0 ? DRAWDOWN_COLOR : seriesColors[series % seriesColors.length];
 
-/** Up to six evenly spaced date labels, as months for long spans and days for short ones. */
-function dateTicks(points: ReportPoint[]) {
-  const n = points.length, slots = Math.min(6, n);
+/** A few evenly spaced date labels, as months for long spans and days for short ones. */
+function dateTicks(points: ReportPoint[], most: number) {
+  const n = points.length, slots = Math.min(most, n);
   const days = (Date.parse(points[n - 1].date) - Date.parse(points[0].date)) / 864e5;
   const label = days > 150 ? month : shortDay;
   const ticks: {index: number; label: string}[] = [];
@@ -42,12 +56,16 @@ interface PlotProps {
   field: TimelineField;
   /** Index of the hovered point within `points`, for the crosshair and tooltip. */
   hover?: number | null;
+  geometry?: ChartGeometry;
+  /** Draw the hovered values in a box on the chart. Off on phones, where the line under the chart shows them. */
+  tip?: boolean;
 }
 
 /** Axes, a shaded area for the first series and one line per series. Shared by the live chart and the HTML export. */
-export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
+export function TimelinePlot({points, names, field, hover = null, geometry: g = WIDE, tip = true}: PlotProps) {
   const gradient = 'fill' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const {min, max, x, y} = timelineScale(points, field);
+  const {min, max, x, y} = timelineScale(points, field, g);
+  const plotRight = g.plotLeft + g.plotWidth;
   const ticks = rangeTicks(min, max);
   const places = stepDecimals(ticks.length > 1 ? ticks[1] - ticks[0] : 1);
   const baseline = field === 'nav' ? 1 : 0;
@@ -57,7 +75,7 @@ export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
   const hovered = hover !== null ? points[hover] : undefined;
   const tipWidth = 260, tipHeight = 34 + names.length * 24;
   const hoverX = hover !== null ? x(hover) : 0;
-  const tipX = hoverX > PLOT_LEFT + PLOT_WIDTH / 2 ? hoverX - 16 - tipWidth : hoverX + 16;
+  const tipX = hoverX > g.plotLeft + g.plotWidth / 2 ? hoverX - 16 - tipWidth : hoverX + 16;
   const areaColor = field === 'nav' ? seriesColors[0] : DRAWDOWN_COLOR;
   return <>
     <defs>
@@ -67,12 +85,12 @@ export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
       </linearGradient>
     </defs>
     {ticks.map((tick, i) => <g key={i}>
-      <line x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={y(tick)} y2={y(tick)} className="grid-lines"/>
-      <text x={PLOT_LEFT - 10} y={y(tick) + 4} textAnchor="end" className="axis">{axisValue(field, tick, places)}</text>
+      <line x1={g.plotLeft} x2={plotRight} y1={y(tick)} y2={y(tick)} className="grid-lines"/>
+      <text x={g.plotLeft - 10} y={y(tick) + 4} textAnchor="end" className="axis">{axisValue(field, tick, places)}</text>
     </g>)}
     {baseline >= min && baseline <= max &&
-      <line x1={PLOT_LEFT} x2={PLOT_RIGHT} y1={y(baseline)} y2={y(baseline)} className="baseline"/>}
-    {dateTicks(points).map(tick => <text key={tick.index} x={x(tick.index)} y={PLOT_BOTTOM + 26} className="axis"
+      <line x1={g.plotLeft} x2={plotRight} y1={y(baseline)} y2={y(baseline)} className="baseline"/>}
+    {dateTicks(points, g.dateTicks).map(tick => <text key={tick.index} x={x(tick.index)} y={g.plotBottom + 26} className="axis"
       textAnchor={tick.index === 0 ? 'start' : tick.index === points.length - 1 ? 'end' : 'middle'}>{tick.label}</text>)}
     <polygon points={area} fill={'url(#' + gradient + ')'} className="chart-area"/>
     {names.map((_, i) => names.length - 1 - i).map(i =>
@@ -80,9 +98,9 @@ export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
         strokeDasharray={i ? '6 4' : undefined} strokeLinejoin="round" pathLength={i ? undefined : 1}
         className={i ? 'chart-line peer' : 'chart-line main'}/>)}
     {hovered && <g className="crosshair" aria-hidden="true">
-      <line x1={hoverX} x2={hoverX} y1={PLOT_TOP} y2={PLOT_BOTTOM}/>
+      <line x1={hoverX} x2={hoverX} y1={g.plotTop} y2={g.plotBottom}/>
       {names.map((_, i) => <circle key={i} cx={hoverX} cy={y(hovered[field][i])} r={5} fill={lineColor(field, i)}/>)}
-      <g className="chart-tip" transform={'translate(' + tipX + ',' + (PLOT_TOP + 6) + ')'}>
+      {tip && <g className="chart-tip" transform={'translate(' + tipX + ',' + (g.plotTop + 6) + ')'}>
         <rect width={tipWidth} height={tipHeight} rx={8}/>
         <text x={14} y={24} className="tip-date">{day(hovered.date)}</text>
         {names.map((name, i) => <g key={i} transform={'translate(14,' + (50 + i * 24) + ')'}>
@@ -90,7 +108,7 @@ export function TimelinePlot({points, names, field, hover = null}: PlotProps) {
           <text x={18} y={0}>{name}</text>
           <text x={tipWidth - 28} y={0} textAnchor="end" className="tip-value">{pointValue(field, hovered[field][i])}</text>
         </g>)}
-      </g>
+      </g>}
     </g>}
   </>;
 }
@@ -113,6 +131,8 @@ export function TimelineChart({report}: {report: ReportView}) {
   const [view, setView] = useState({start: 0, size: total});
   const [hover, setHover] = useState<number | null>(null);
   const chart = useRef<SVGSVGElement>(null);
+  const phone = usePhoneWidth();
+  const geometry = phone ? NARROW : WIDE;
   const points = report.points.slice(view.start, view.start + view.size);
 
   const change = (action: HistoryAction) => {
@@ -133,7 +153,7 @@ export function TimelineChart({report}: {report: ReportView}) {
     const transform = chart.current?.getScreenCTM();
     if (!transform) return;
     const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()).x;
-    setHover(pointAt(x, view.size));
+    setHover(pointAt(x, view.size, geometry));
   };
   const hovered = hover !== null ? points[hover] : undefined;
   const readout = hovered
@@ -153,10 +173,10 @@ export function TimelineChart({report}: {report: ReportView}) {
           data-history-action={action} title={label} aria-label={label} onClick={() => change(action)}>{symbol}</button>)}
       </div>
     </div>
-    <svg id="chart" ref={chart} tabIndex={0} viewBox={VIEW_BOX} role="img" aria-labelledby="chart-title"
+    <svg id="chart" ref={chart} tabIndex={0} viewBox={viewBox(geometry)} role="img" aria-labelledby="chart-title"
       aria-describedby="history-help" onKeyDown={onKeyDown} onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)}
       onDoubleClick={() => change('reset')}>
-      <TimelinePlot points={points} names={report.names} field={field} hover={hover}/>
+      <TimelinePlot points={points} names={report.names} field={field} hover={hover} geometry={geometry} tip={!phone}/>
     </svg>
     <div className="chart-foot">
       <output id="chart-values" className="hint">{readout}</output>
@@ -171,13 +191,13 @@ export function StaticTimeline({report}: {report: ReportView}) {
     <SectionCard icon="performance" className="market-history" titleId="chart-title" title={fieldText.nav.title}
       subtitle={fieldText.nav.subtitle}>
       <Legend names={report.names} field="nav"/>
-      <svg id="chart" viewBox={VIEW_BOX} role="img" aria-labelledby="chart-title">
+      <svg id="chart" viewBox={viewBox(WIDE)} role="img" aria-labelledby="chart-title">
         <TimelinePlot points={report.points} names={report.names} field="nav"/>
       </svg>
     </SectionCard>
     <SectionCard icon="drawdown" className="market-history" title={fieldText.drawdown.title} subtitle={fieldText.drawdown.subtitle}>
       <Legend names={report.names} field="drawdown"/>
-      <svg id="export-drawdown" viewBox={VIEW_BOX} role="img" aria-label="Drawdown">
+      <svg id="export-drawdown" viewBox={viewBox(WIDE)} role="img" aria-label="Drawdown">
         <TimelinePlot points={report.points} names={report.names} field="drawdown"/>
       </svg>
     </SectionCard>

@@ -1,4 +1,4 @@
-import {useRef, useState, type DragEvent} from 'react';
+import {useRef, useState, type DragEvent, type KeyboardEvent} from 'react';
 import {Icon, type IconName} from '../components/Icon';
 import {readPriceFile, readPriceLink} from '../lib/api';
 import {saveFile} from '../lib/download';
@@ -85,6 +85,7 @@ export function PriceSource(props: Props) {
   const [link, setLink] = useState('');
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const modeButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
   const load = async (read: () => Promise<PriceTable>) => {
     setLoading(true);
@@ -105,16 +106,30 @@ export function PriceSource(props: Props) {
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
-    loadFile(event.dataTransfer.files[0]);
+    if (!loading) loadFile(event.dataTransfer.files[0]);
+  };
+  // Moving over the zone's own icon or text fires dragleave too; only leaving the zone itself counts.
+  const onDragLeave = (event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
   };
   const switchMode = (next: Mode) => {
     setError('');
     onMode(next);
   };
+  // A radio group is one tab stop; arrow keys move the choice, as with native radio buttons.
+  const onModeKey = (event: KeyboardEvent, index: number) => {
+    const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + modes.length) % modes.length;
+    switchMode(modes[next].id);
+    modeButtons.current[next]?.focus();
+  };
 
   return <div className="price-source">
     <div className="segmented wide" role="radiogroup" aria-label="Price data">
-      {modes.map(m => <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => switchMode(m.id)}>
+      {modes.map((m, i) => <button key={m.id} ref={node => { modeButtons.current[i] = node; }} type="button" role="radio"
+        aria-checked={mode === m.id} tabIndex={mode === m.id ? 0 : -1} onClick={() => switchMode(m.id)} onKeyDown={event => onModeKey(event, i)}>
         <Icon name={m.icon}/>{m.label}
       </button>)}
     </div>
@@ -142,7 +157,7 @@ export function PriceSource(props: Props) {
 
     {mode === 'upload' && !table && <>
       <label className={'dropzone' + (dragging ? ' dragging' : '') + (loading ? ' loading' : '')}
-        onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+        onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={onDragLeave} onDrop={onDrop}>
         <Icon name="upload"/>
         <span><strong>{loading ? 'Reading file…' : 'Drop a file here'}</strong> or <u>browse</u></span>
         <span className="hint">CSV or .xlsx · up to 5 MB</span>

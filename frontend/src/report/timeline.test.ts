@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {moveWindow, PLOT_LEFT, PLOT_WIDTH, pointAt} from './timeline';
+import {moveWindow, NARROW, pointAt, WIDE} from './timeline';
 
 describe('moveWindow', () => {
   it('zooms in around the centre of the full series', () => {
@@ -26,8 +26,13 @@ describe('moveWindow', () => {
 describe('pointAt', () => {
   it('maps chart x coordinates onto the nearest visible point', () => {
     expect(pointAt(0, 30)).toBe(0);
-    expect(pointAt(PLOT_LEFT + PLOT_WIDTH, 30)).toBe(29);
-    expect(pointAt(PLOT_LEFT + PLOT_WIDTH / 2, 31)).toBe(15);
+    expect(pointAt(WIDE.plotLeft + WIDE.plotWidth, 30)).toBe(29);
+    expect(pointAt(WIDE.plotLeft + WIDE.plotWidth / 2, 31)).toBe(15);
     expect(pointAt(9999, 30)).toBe(29);
+  });
+
+  it('uses the narrow chart coordinates when given them', () => {
+    expect(pointAt(NARROW.plotLeft + NARROW.plotWidth, 30, NARROW)).toBe(29);
+    expect(pointAt(NARROW.plotLeft + NARROW.plotWidth / 2, 31, NARROW)).toBe(15);
   });
 });

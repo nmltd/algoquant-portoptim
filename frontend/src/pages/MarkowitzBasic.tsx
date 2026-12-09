@@ -106,7 +106,10 @@ export function MarkowitzBasic() {
   const [form, setForm] = useState(() => ({
     source: 'yahoo', symbols: symbolPresets.yahoo, start: '2020-01-01', end: previousWeekday(), risk: '10', train: '70'
   }));
-  const [table, setTable] = useState<PriceTable | null>(null);
+  // An uploaded file and a linked one are kept apart: each tab shows only the data it loaded.
+  const [loaded, setLoaded] = useState<{mode: Mode; table: PriceTable} | null>(null);
+  const tableFor = (which: Mode) => loaded?.mode === which ? loaded.table : null;
+  const table = tableFor(mode);
   const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState({message: '', error: false});
   const [busy, setBusy] = useState(false);
@@ -131,6 +134,9 @@ export function MarkowitzBasic() {
     url.searchParams.set('run', data.id);
     window.history.replaceState(null, '', url);
     setHistory(remember(data));
+    // In the one-column layout the report sits below the whole form, so bring it into view.
+    if (window.matchMedia?.('(max-width: 960px)').matches) requestAnimationFrame(() =>
+      document.getElementById('result')?.scrollIntoView?.({block: 'start'}));
   }, []);
 
   /** Runs one request at a time, so a second click while a run is in flight does nothing. */
@@ -169,11 +175,14 @@ export function MarkowitzBasic() {
   const changeMode = (next: Mode) => {
     setMode(next);
     if (next === 'market') update({start: '2020-01-01', end: previousWeekday()});
-    else if (table) update({start: table.dates[0], end: table.dates.at(-1)!});
+    else {
+      const data = tableFor(next);
+      if (data) update({start: data.dates[0], end: data.dates.at(-1)!});
+    }
   };
 
   const applyTable = (next: PriceTable | null) => {
-    setTable(next);
+    setLoaded(next ? {mode, table: next} : null);
     setSelected(next ? next.columns.slice(0, MAX_ASSETS).map(c => c.name) : []);
     if (next) update({start: next.dates[0], end: next.dates.at(-1)!});
   };
@@ -233,9 +242,9 @@ export function MarkowitzBasic() {
               <legend><span className="step-badge">2</span>Period</legend>
               <div className="fields">
                 <div><label htmlFor="start">Start date</label>
-                  <input {...field('start')} type="date" required min={dataRange.min} max={dataRange.max}/></div>
+                  <input {...field('start')} type="date" required min={dataRange.min} max={form.end || dataRange.max}/></div>
                 <div><label htmlFor="end">End date</label>
-                  <input {...field('end')} type="date" required min={dataRange.min} max={dataRange.max}/></div>
+                  <input {...field('end')} type="date" required min={form.start || dataRange.min} max={dataRange.max}/></div>
               </div>
               <div className="field-row">
                 <label htmlFor="train">Training share</label>
