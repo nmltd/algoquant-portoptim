@@ -77,6 +77,7 @@ export interface Measure {
 
 export interface Headline {
   totalReturn: number;
+  /** Total return compounded to one year of trading periods; the same figure as RunStats.annualReturn. */
   cagr: number | null;
   maxDrawdown: number;
   annualizedVolatility: number;
