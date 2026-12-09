@@ -13,16 +13,18 @@ function difference(m: Measure, peer: Measure | undefined): string {
 }
 
 /**
- * One line per distinct status, naming every account it applies to, e.g. "Markowitz and Equal weight: not
- * applicable." A peer's detail is shown only where it adds to the measure's own description.
+ * One line per distinct status, naming every account it applies to, e.g. "Markowitz and Equal weight:
+ * undefined." Nothing is added for "not applicable", because the N/A in the account's column already says it.
+ * A peer's detail is shown only where it adds to the measure's own description.
  */
 function statusNotes(m: Measure, peers: (Measure | undefined)[], accounts: Account[]): string[] {
   const notes = new Map<string, string[]>();
   peers.forEach((peer, i) => {
     if (!peer || peer.status === 'ok') return;
-    const extra = i && peer.detail && peer.detail !== m.detail ? ' ' + peer.detail : '';
-    const text = peer.status.replaceAll('_', ' ') + '.' + extra;
-    notes.set(text, [...(notes.get(text) ?? []), accounts[i].name]);
+    const status = peer.status === 'not_applicable' ? '' : peer.status.replaceAll('_', ' ') + '.';
+    const extra = i && peer.detail && peer.detail !== m.detail ? peer.detail : '';
+    const text = [status, extra].filter(Boolean).join(' ');
+    if (text) notes.set(text, [...(notes.get(text) ?? []), accounts[i].name]);
   });
   return [...notes].map(([text, names]) => names.join(' and ') + ': ' + text);
 }
@@ -95,8 +97,15 @@ export function MeasureLibrary({accounts, query, availableOnly = false, open, ve
           <span className="group-count">{filled ? filled + ' of ' + rows.length + ' available' : 'No data · ' + rows.length}</span>
         </span>
       </summary>
-      {footnotes.length > 0 && <ol className="measure-footnotes">{footnotes.map((text, i) =>
-        <li key={text}><sup>{i + 1}</sup><span>{explainsMissing(text) ? 'N/A: ' : ''}{text}</span></li>)}</ol>}
+      {footnotes.length > 0 && <ol className="measure-footnotes">{footnotes.map((text, i) => {
+        const sample = rows.find(m => about(m) === text)!;
+        return <li key={text}>
+          <span className="note-mark">{i + 1}</span>
+          {explainsMissing(text) && <span className="tag subtle">N/A</span>}
+          <span className="note-text">{sample.detail && <span>{sample.detail}</span>}
+            {notesOf(sample).map(note => <span key={note} className="measure-status">{note}</span>)}</span>
+        </li>;
+      })}</ol>}
       <div className="table-wrap">
         <table className="measure-table data-table">
           <colgroup><col className="col-measure"/>{accounts.map((_, i) => <col key={'v' + i} className="col-value"/>)}
