@@ -18,3 +18,4 @@
 !frontend/vite.config.ts
 !frontend/tsconfig.json
 !frontend/src/**
+!frontend/public/**
