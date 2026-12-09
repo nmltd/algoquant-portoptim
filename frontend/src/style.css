@@ -6,7 +6,7 @@
   --teal:#006d72;--teal-dark:#00575b;--teal-soft:#e6f3f2;--teal-line:#b6dbd8;
   --nav:#112c40;--accent:#45bbb4;
   --pos:#15803d;--pos-soft:#e9f8ef;--neg:#c42b2b;--neg-soft:#fdeeee;
-  --s0:#188663;--s1:#c98a2c;
+  --s0:#188663;--s1:#cf9647;
   --radius:8px;--radius-sm:6px;
   /* Spacing. Cards pad with --pad-x and --pad-y, stacks of cards are --gap apart and the page edge is --page-x. */
   --gap:20px;--pad-x:22px;--pad-y:20px;--page-x:28px;
@@ -127,6 +127,8 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .dropzone:hover,.dropzone.dragging{border-color:var(--teal);background:var(--teal-soft)}
 .dropzone.loading{opacity:.7;cursor:progress}
 .dropzone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+/* The file input is invisible, so the zone shows its keyboard focus. */
+.dropzone:has(input:focus-visible){outline:2px solid #0a8f96;outline-offset:2px}
 .dropzone u{color:var(--teal)}
 .price-source>.hint{margin-top:10px}
 .data-preview{margin-top:14px;padding:14px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--soft)}
@@ -174,7 +176,7 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 /* Empty state */
 .empty{padding:var(--pad-y) var(--pad-x);overflow:hidden}
 .empty>svg{width:100%;max-height:200px;background:var(--soft);border:1px solid var(--line);border-radius:var(--radius-sm);padding:18px}
-.empty div{margin-top:20px;max-width:62ch}
+.empty>div{margin-top:20px;max-width:62ch}
 .empty h2{font-size:var(--fs-lg);margin-bottom:6px}
 .empty p{color:var(--muted)}
 .grid-lines{fill:none;stroke:#e2e9ef}

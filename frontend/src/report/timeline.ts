@@ -20,27 +20,38 @@ export function moveWindow({start, size}: TimelineWindow, action: HistoryAction,
   return {start, size};
 }
 
-// Chart coordinates. The wide viewBox keeps axis text a readable size when the chart fills a wide panel.
-export const VIEW_WIDTH = 1000;
-export const VIEW_HEIGHT = 330;
-export const PLOT_LEFT = 67;
-export const PLOT_WIDTH = 908;
-export const PLOT_TOP = 16;
-export const PLOT_BOTTOM = 284;
-
-/** The index within the visible points nearest to an x coordinate in chart units. */
-export function pointAt(x: number, size: number): number {
-  return Math.max(0, Math.min(size - 1, Math.round((x - PLOT_LEFT) / PLOT_WIDTH * (size - 1))));
+/**
+ * Chart coordinates. Text is sized in these units, so the viewBox width sets how large it looks: the wide box
+ * suits a wide panel, and the narrow one keeps axis text readable when the chart is phone-width.
+ */
+export interface ChartGeometry {
+  viewWidth: number;
+  viewHeight: number;
+  plotLeft: number;
+  plotWidth: number;
+  plotTop: number;
+  plotBottom: number;
+  /** The most date labels under the plot. */
+  dateTicks: number;
 }
 
-export function timelineScale(points: ReportPoint[], field: TimelineField) {
+export const WIDE: ChartGeometry = {viewWidth: 1000, viewHeight: 330, plotLeft: 67, plotWidth: 908, plotTop: 16, plotBottom: 284, dateTicks: 6};
+export const NARROW: ChartGeometry = {viewWidth: 440, viewHeight: 300, plotLeft: 58, plotWidth: 366, plotTop: 16, plotBottom: 254, dateTicks: 4};
+
+/** The index within the visible points nearest to an x coordinate in chart units. */
+export function pointAt(x: number, size: number, g: ChartGeometry = WIDE): number {
+  return Math.max(0, Math.min(size - 1, Math.round((x - g.plotLeft) / g.plotWidth * (size - 1))));
+}
+
+export function timelineScale(points: ReportPoint[], field: TimelineField, g: ChartGeometry = WIDE) {
   const values = points.flatMap(point => point[field]);
   const low = Math.min(...values), high = Math.max(...values);
   const pad = Math.max((high - low) * .08, .001);
   const min = low - pad, max = high + pad;
   return {
     min, max,
-    y: (value: number) => PLOT_BOTTOM - (PLOT_BOTTOM - PLOT_TOP) * (value - min) / (max - min),
-    x: (index: number) => PLOT_LEFT + PLOT_WIDTH * index / (points.length - 1)
+    y: (value: number) => g.plotBottom - (g.plotBottom - g.plotTop) * (value - min) / (max - min),
+    // A single point sits at the left edge instead of dividing by zero.
+    x: (index: number) => g.plotLeft + (points.length > 1 ? g.plotWidth * index / (points.length - 1) : 0)
   };
 }

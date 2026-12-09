@@ -262,6 +262,47 @@ describe('Your own data (issue #19)', () => {
     expect(screen.getByLabelText('Link to a sheet or file')).toBeTruthy();
   });
 
+  it('keeps an uploaded file out of the Link tab', async () => {
+    mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Upload file'}));
+    fireEvent.change(screen.getByLabelText('Price file'), {target: {files: [new File(['x'], 'p.csv')]}});
+    await screen.findByText('prices.xlsx');
+
+    fireEvent.click(screen.getByRole('radio', {name: 'Link'}));
+    expect(screen.queryByText('prices.xlsx')).toBeNull();
+    expect(screen.getByLabelText('Link to a sheet or file')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: 'Run optimization'}));
+    expect(screen.getByText('Load a link first.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', {name: 'Upload file'}));
+    expect(screen.getByText('prices.xlsx')).toBeTruthy();
+    expect(screen.getByLabelText('Start date')).toHaveProperty('value', '2024-01-01');
+  });
+
+  it('moves between price sources with the arrow keys, as one tab stop', () => {
+    mockServer();
+    render(<MarkowitzBasic/>);
+    const market = screen.getByRole('radio', {name: 'Market data'});
+    expect(screen.getAllByRole('radio').map(r => r.tabIndex)).toEqual([0, -1, -1]);
+    fireEvent.keyDown(market, {key: 'ArrowRight'});
+    const upload = screen.getByRole('radio', {name: 'Upload file'});
+    expect(upload.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(upload);
+    fireEvent.keyDown(upload, {key: 'ArrowLeft'});
+    fireEvent.keyDown(screen.getByRole('radio', {name: 'Market data'}), {key: 'ArrowLeft'});
+    expect(screen.getByRole('radio', {name: 'Link'}).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('does not let the start date pass the end date', () => {
+    mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.change(screen.getByLabelText('End date'), {target: {value: '2023-06-30'}});
+    fireEvent.change(screen.getByLabelText('Start date'), {target: {value: '2021-03-01'}});
+    expect(screen.getByLabelText('Start date').getAttribute('max')).toBe('2023-06-30');
+    expect(screen.getByLabelText('End date').getAttribute('min')).toBe('2021-03-01');
+  });
+
   it('offers a sample file in the expected layout', () => {
     const lines = sampleCsv().trim().split('\n');
     expect(lines[0]).toBe('Date,Global Equity,Bond Fund,Gold');
