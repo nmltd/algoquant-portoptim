@@ -105,6 +105,8 @@ public final class App {
         try {
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+            // The site is only served over HTTPS, so browsers may refuse plain HTTP to it for a year.
+            exchange.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
             exchange.getResponseHeaders().set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
             String path = exchange.getRequestURI().getRawPath();
             String method = exchange.getRequestMethod();

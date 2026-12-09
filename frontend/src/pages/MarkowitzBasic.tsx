@@ -252,8 +252,8 @@ export function MarkowitzBasic() {
                   title="Higher values favour steadier portfolios; lower values favour return."/>
               </div>
               <div className="segmented wide presets" role="group" aria-label="Risk aversion presets">
-                {riskPresets.map(([value, label]) => <button key={value} type="button" aria-label={value + ' · ' + label}
-                  aria-pressed={form.risk === value} onClick={() => update({risk: value})}><b>{value}</b><span>{label}</span></button>)}
+                {riskPresets.map(([value, label]) => <button key={value} type="button"
+                  aria-pressed={form.risk === value} onClick={() => update({risk: value})}><b>{value}</b> <span>{label}</span></button>)}
               </div>
             </fieldset>
             <button className="btn primary block" id="run" type="submit" disabled={busy}>

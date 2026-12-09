@@ -35,7 +35,7 @@ describe('Basic Markowitz page', () => {
 
     fireEvent.change(screen.getByLabelText('Assets'), {target: {value: ' aapl, msft '}});
     fireEvent.change(screen.getByLabelText('Training share'), {target: {value: '80'}});
-    fireEvent.click(screen.getByRole('button', {name: '100 · Cautious'}));
+    fireEvent.click(screen.getByRole('button', {name: '100 Cautious'}));
     fireEvent.click(screen.getByRole('button', {name: 'Run optimization'}));
 
     await screen.findByText('Optimization complete. Report saved.');
