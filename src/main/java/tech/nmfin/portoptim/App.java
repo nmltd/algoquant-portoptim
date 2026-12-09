@@ -39,10 +39,11 @@ public final class App {
 
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "3000"));
+        // Warm up before binding: Cloud Run counts an instance as started once the port accepts connections.
+        warmUp();
         var server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 32);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", App::handle);
-        warmUp();
         server.start();
         System.out.println("PortOptim on port " + port);
     }
@@ -75,7 +76,12 @@ public final class App {
             });
         });
         try {
-            if (!task.join(java.time.Duration.ofSeconds(30))) System.err.println("Warm-up still running; starting anyway.");
+            if (!task.join(java.time.Duration.ofSeconds(30))) {
+                var where = new StringBuilder("Warm-up still running; starting anyway. It was at:");
+                for (var frame : Arrays.copyOf(task.getStackTrace(), Math.min(12, task.getStackTrace().length)))
+                    where.append("\n    ").append(frame);
+                System.err.println(where);
+            }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
@@ -84,8 +90,10 @@ public final class App {
 
     /** Runs one warm-up step; anything it throws, such as a missing licence, is logged and skipped. */
     private static void warmStep(String name, Callable<?> step) {
+        long started = System.nanoTime();
         try {
             step.call();
+            System.out.println("Warm-up " + name + ": " + (System.nanoTime() - started) / 1_000_000 + " ms");
         } catch (VirtualMachineError ex) {
             throw ex;
         } catch (Throwable ex) {
