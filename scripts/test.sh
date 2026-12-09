@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./scripts/build.sh
+(cd frontend && npm test)
 mkdir -p build/test-classes
 classpath='build/classes:deps/gson-2.13.2.jar:deps/algoquant-3.3.2.jar'
 mapfile -t tests < <(find src/test/java -name '*.java' -type f)

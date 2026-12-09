@@ -1,0 +1,105 @@
+// JSON shapes returned by the Java server (see Portfolio.java and PerformanceAnalysis.java).
+
+export interface RunRequest {
+  source: string;
+  symbols: string[];
+  start: string;
+  end: string;
+  risk: number;
+  trainingShare: number;
+}
+
+export interface RunStats {
+  totalReturn: number;
+  annualReturn: number;
+  volatility: number;
+  sharpe: number | null;
+  maxDrawdown: number;
+}
+
+export interface CurvePoint {
+  date: string;
+  optimized: number;
+  equalWeight: number;
+  drawdown: number;
+  equalDrawdown: number;
+}
+
+/** A saved Basic Markowitz run (Portfolio.Report). */
+export interface Run {
+  id: string;
+  created: string;
+  request: RunRequest;
+  engine: string;
+  methodLabel: string;
+  periodsPerYear: number;
+  trainingReturns: number;
+  testReturns: number;
+  firstDate: string;
+  trainingEnd: string;
+  lastDate: string;
+  weights: number[];
+  optimized: RunStats;
+  equalWeight: RunStats;
+  curve: CurvePoint[];
+  notes: string[];
+}
+
+/** One AlgoQuant performance measure (AllPerformanceMeasures.Metric). */
+export interface Measure {
+  group: string;
+  label: string;
+  sourceClass: string;
+  unit: string;
+  status: string;
+  value?: number | null;
+  display?: string | null;
+  detail?: string | null;
+}
+
+export interface Headline {
+  totalReturn: number;
+  cagr: number | null;
+  maxDrawdown: number;
+  annualizedVolatility: number;
+  sharpe: number | null;
+  finalNav: number;
+  pnl: number;
+}
+
+export interface Account {
+  name: string;
+  valueUnit: string;
+  stats: Headline;
+  measures: Measure[];
+}
+
+/** Detailed analysis of a saved run (PerformanceAnalysis.Result). */
+export interface Analysis {
+  periodsPerYear: number;
+  benchmarkName: string;
+  accounts: Account[];
+}
+
+export interface ReportPoint {
+  date: string;
+  nav: number[];
+  drawdown: number[];
+}
+
+/** What any optimizer page hands to the shared performance report. */
+export interface ReportView {
+  id: string;
+  created: string;
+  url: string;
+  route: string;
+  snapshot: unknown;
+  analysisUrl: string;
+  title: string;
+  description: string;
+  /** Labelled facts about the run, shown as a row of cells under the title. */
+  facts?: {label: string; value: string; note?: string}[];
+  names: string[];
+  stats: Record<string, number | null>[];
+  points: ReportPoint[];
+}
