@@ -136,7 +136,21 @@ for (const item of links.refused) {
     await page.keyboard.press('Enter');
   }, item.message, item.id);
 }
-await refusal('Empty link', 'Link', page => page.getByRole('button', {name: 'Load'}).click(), 'Paste a link', 'empty-link');
+// The Link box starts with the public sample file (issue #41); clear it to test an empty link.
+await refusal('Empty link', 'Link', async page => {
+  await page.fill('#data-link', '');
+  await page.getByRole('button', {name: 'Load'}).click();
+}, 'Paste a link', 'empty-link');
+
+{
+  const page = await open('Link');
+  const prefilled = await page.inputValue('#data-link');
+  await page.getByRole('button', {name: 'Load'}).click();
+  const loaded = await page.getByText('portoptim-sample.csv').waitFor({timeout: 30000}).then(() => true, () => false);
+  record('Pre-filled sample link loads as is', prefilled.endsWith('/samples/portoptim-sample.csv') && loaded,
+    'link: ' + prefilled + ' | loaded: ' + loaded);
+  await page.close();
+}
 
 {
   const page = await open('Upload file');
