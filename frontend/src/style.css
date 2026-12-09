@@ -145,6 +145,12 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .pick-name{flex:1;min-width:0;overflow-wrap:anywhere}
 .pick-meta{color:var(--faint);font-family:var(--mono);font-size:var(--fs-xs)}
 .warnings{margin-top:12px;font-size:var(--fs-sm);color:#8a5a12}
+.format-example{margin-top:12px;font-size:var(--fs-sm)}
+.format-example summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+.format-example .data-table{margin-top:8px;border:1px solid var(--line);font-size:var(--fs-xs)}
+.format-example .data-table th,.format-example .data-table td{padding:5px 8px}
+.format-example .data-table td.num{font-family:var(--mono)}
+.format-example .hint{margin-top:8px}
 .warnings summary{cursor:pointer;font-weight:600}
 .warnings ul{margin:6px 0 0;padding-left:18px}
 

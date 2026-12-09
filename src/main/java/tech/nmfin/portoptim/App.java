@@ -140,6 +140,11 @@ public final class App {
                 // Browsers ask for /favicon.ico on pages that name no icon, such as the docs; both get the SVG.
                 exchange.getResponseHeaders().set("Cache-Control", "public, max-age=86400");
                 send(exchange, 200, "image/svg+xml", webResource("/favicon.svg"));
+            } else if (method.equals("GET") && path.matches("/samples/portoptim-sample\\.(csv|xlsx)")) {
+                // Public sample price files: the Link box is pre-filled with one, and Upload offers both.
+                exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
+                exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+                send(exchange, 200, path.endsWith(".csv") ? "text/csv" : SpreadsheetWorkbook.MIME, webResource(path));
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
