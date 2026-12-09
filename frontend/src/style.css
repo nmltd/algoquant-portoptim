@@ -394,6 +394,11 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .disclaimer{max-width:820px;margin-top:44px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-base)}
 .disclaimer h2{color:var(--ink);font-size:var(--fs-md);margin-bottom:8px}
 
+/* Shown by ErrorBoundary when a page fails to render */
+.error-page{max-width:520px;margin:48px auto;padding:28px var(--pad-x);text-align:center}
+.error-page h1{font-size:var(--fs-xl)}
+.error-page p{margin:6px 0 20px;color:var(--muted)}
+
 /* Downloaded HTML report */
 .static-report{display:grid;gap:var(--gap)}
 
