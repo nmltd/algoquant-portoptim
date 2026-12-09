@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {formatValue, readable, weight} from './format';
+import {formatValue, measureLabel, readable, weight} from './format';
 import {csv} from './download';
 
 describe('formatValue', () => {
@@ -9,10 +9,33 @@ describe('formatValue', () => {
     expect(formatValue(1.5, 'ratio')).toBe('1.50');
   });
 
+  it('shows whole counts without decimals', () => {
+    expect(formatValue(17, 'count')).toBe('17');
+    expect(formatValue(1232, 'calendar days')).toBe('1,232');
+    expect(formatValue(2.5, 'count')).toBe('2.50');
+    expect(formatValue(17, 'ratio')).toBe('17.00');
+  });
+
   it('shows N/A for missing or non-finite values', () => {
     expect(formatValue(null, 'ratio')).toBe('N/A');
     expect(formatValue(undefined, 'fraction')).toBe('N/A');
     expect(formatValue(Number.NaN, 'ratio')).toBe('N/A');
+  });
+});
+
+describe('measureLabel', () => {
+  it('turns the library\'s constant names into plain words', () => {
+    expect(measureLabel('PNL / PERCENTILE_10')).toBe('P&L / 10th percentile');
+    expect(measureLabel('DURATION_IN_MILLISECONDS / STDEV')).toBe('Duration in milliseconds / standard deviation');
+    expect(measureLabel('Maximum exposure / LONG')).toBe('Maximum exposure / long');
+    expect(measureLabel('RETURN / PERCENTILE_5')).toBe('Return / 5th percentile');
+    expect(measureLabel('Average rolling annual return / 1 years')).toBe('Average rolling annual return / 1 year');
+  });
+
+  it('leaves ordinary labels alone', () => {
+    for (const label of ['Profit / loss (including open positions)', 'Historical VaR / 95%', 'CAPM alpha / monthly',
+      'Average rolling annual return / 3 years'])
+      expect(measureLabel(label)).toBe(label);
   });
 });
 

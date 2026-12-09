@@ -33,6 +33,23 @@ describe('MeasureLibrary notes', () => {
     expect(screen.queryByText(/not applicable/)).toBeNull();
   });
 
+  it('prints a note once when other explanations end with it', () => {
+    const COMMON = 'Simple returns; calendar buckets.';
+    const row = (label: string, detail: string): Measure =>
+      ({group: 'Monthly returns', label, sourceClass: label.replace(/\s/g, ''), unit: 'ratio', status: 'ok', value: 1, detail});
+    const measures = [row('Average return', COMMON), row('Best return', COMMON),
+      row('Downside deviation', 'Target = 0. ' + COMMON), row('Sortino ratio', 'Target = 0. ' + COMMON),
+      row('Information ratio', 'Benchmark = 0. ' + COMMON)];
+    const {container} = render(<MeasureLibrary query="" open version={0}
+      accounts={[{name: 'Markowitz', valueUnit: 'NAV units', stats, measures}]}/>);
+    const notes = [...container.querySelectorAll('.measure-footnotes .note-text')].map(note => note.textContent);
+    expect(notes).toEqual([COMMON, 'Target = 0. Note 1 also applies.']);
+    // The row with a sentence of its own keeps that sentence and points to the shared note.
+    const row5 = screen.getByText('Information ratio').closest('th')!;
+    expect(row5.querySelector('.measure-about')!.textContent).toBe('Benchmark = 0.');
+    expect(row5.querySelector('sup')!.textContent).toBe('1');
+  });
+
   it('still names the account for a status the N/A cell does not explain', () => {
     render(<MeasureLibrary accounts={accounts({status: 'undefined', value: null})} query="" open version={0}/>);
     expect(screen.getByText('Equal weight: undefined.')).toBeTruthy();

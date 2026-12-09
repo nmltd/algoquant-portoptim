@@ -1,4 +1,4 @@
-import {decimal, formatValue, measureKey, readable} from '../lib/format';
+import {decimal, formatValue, measureKey, measureLabel, readable} from '../lib/format';
 import type {Account, Measure} from '../types';
 
 const unitLabel = (unit: string) => unit === 'fraction' ? '%' : unit;
@@ -30,7 +30,7 @@ function statusNotes(m: Measure, peers: (Measure | undefined)[], accounts: Accou
 }
 
 const matches = (m: Measure, query: string) =>
-  !query || (m.group + ' ' + m.label + ' ' + m.sourceClass + ' ' + m.unit).toLowerCase().includes(query);
+  !query || [m.group, m.label, measureLabel(m.label), m.sourceClass, m.unit].join(' ').toLowerCase().includes(query);
 
 type PeerMaps = Map<string, Measure>[];
 const peerMaps = (accounts: Account[]): PeerMaps => accounts.map(a => new Map((a.measures || []).map(m => [measureKey(m), m])));
@@ -58,6 +58,19 @@ function sharedNotes(rows: Measure[], about: (m: Measure) => string): string[] {
     if (text) seen.set(text, (seen.get(text) ?? 0) + 1);
   }
   return [...seen].filter(([, uses]) => uses > 1).map(([text]) => text);
+}
+
+/**
+ * Many explanations are one specific sentence followed by a note the group already carries, e.g. "Loss
+ * threshold = 0." before the note on how returns are sampled. This splits such a text into its own part and
+ * the number of the note it ends with, so the shared part is printed once. `self` is the text's own note.
+ */
+function splitNote(text: string, footnotes: string[], self = -1): {own: string; note: number} {
+  let best = -1;
+  footnotes.forEach((note, i) => {
+    if (i !== self && text.endsWith(' ' + note) && (best < 0 || note.length > footnotes[best].length)) best = i;
+  });
+  return best < 0 ? {own: text, note: 0} : {own: text.slice(0, -footnotes[best].length - 1), note: best + 1};
 }
 
 interface Props {
@@ -99,11 +112,13 @@ export function MeasureLibrary({accounts, query, availableOnly = false, open, ve
       </summary>
       {footnotes.length > 0 && <ol className="measure-footnotes">{footnotes.map((text, i) => {
         const sample = rows.find(m => about(m) === text)!;
+        const {own, note} = splitNote(text, footnotes, i);
         return <li key={text}>
           <span className="note-mark">{i + 1}</span>
           {explainsMissing(text) && <span className="tag subtle">N/A</span>}
-          <span className="note-text">{sample.detail && <span>{sample.detail}</span>}
-            {notesOf(sample).map(note => <span key={note} className="measure-status">{note}</span>)}</span>
+          {note > 0 ? <span className="note-text">{own} Note {note} also applies.</span>
+            : <span className="note-text">{sample.detail && <span>{sample.detail}</span>}
+              {notesOf(sample).map(status => <span key={status} className="measure-status">{status}</span>)}</span>}
         </li>;
       })}</ol>}
       <div className="table-wrap">
@@ -120,13 +135,18 @@ export function MeasureLibrary({accounts, query, availableOnly = false, open, ve
           <tbody>{rows.map(m => {
             const peers = peersOf(m);
             const notes = notesOf(m);
-            const footnote = footnotes.indexOf(about(m)) + 1;
+            const text = about(m);
+            const exact = footnotes.indexOf(text) + 1;
+            // A row with its own sentence before a shared note keeps the sentence and points to the note.
+            const partial = exact ? {own: '', note: 0} : splitNote(text, footnotes);
+            const footnote = exact || partial.note;
             return <tr key={measureKey(m)}>
               <th scope="row" className="measure-name">
-                <span className="measure-label">{m.label}{footnote > 0 && <sup title={footnotes[footnote - 1]}>{footnote}</sup>}
+                <span className="measure-label">{measureLabel(m.label)}{footnote > 0 && <sup title={footnotes[footnote - 1]}>{footnote}</sup>}
                   <code className="measure-source">{m.sourceClass}</code></span>
-                {!footnote && (m.detail || notes.length > 0) && <p className="measure-about">{m.detail && <span>{m.detail}</span>}
-                  {notes.map(note => <span key={note} className="measure-status">{note}</span>)}</p>}
+                {partial.note > 0 ? <p className="measure-about">{partial.own}</p>
+                  : !exact && (m.detail || notes.length > 0) && <p className="measure-about">{m.detail && <span>{m.detail}</span>}
+                    {notes.map(note => <span key={note} className="measure-status">{note}</span>)}</p>}
               </th>
               {peers.map((peer, i) => <td key={'v' + i} className={'num' + (!peer || peer.status !== 'ok' ? ' unavailable' : '')}>
                 {peer ? readable(peer) : 'Not saved'}
