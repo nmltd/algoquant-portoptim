@@ -4,6 +4,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig.json ./
 COPY frontend/src src
+COPY frontend/public public
 RUN npm run build
 
 FROM eclipse-temurin:21-jdk AS build

@@ -79,6 +79,10 @@ public final class App {
                     exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
                     send(exchange, 200, path.endsWith(".js") ? "text/javascript" : "text/css", content);
                 }
+            } else if (method.equals("GET") && (path.equals("/favicon.svg") || path.equals("/favicon.ico"))) {
+                // Browsers ask for /favicon.ico on pages that name no icon, such as the docs; both get the SVG.
+                exchange.getResponseHeaders().set("Cache-Control", "public, max-age=86400");
+                send(exchange, 200, "image/svg+xml", webResource("/favicon.svg"));
             } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
