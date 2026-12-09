@@ -98,7 +98,7 @@ public final class CoinbaseHistoryConcurrencyTest {
                 String expectedRange = "&start=" + expectedWindows.get(i) + "T00:00:00Z&end=" + exclusiveEnds.get(i) + "T00:00:00Z";
                 if (!windows.get(i).endsWith(expectedRange)) throw new AssertionError("Unexpected window: " + windows.get(i));
             }
-            new Portfolio.Request("coinbase", List.of("BTC-USD", "SOL-USD"), start, end, 10, .7).validate();
+            new Portfolio.Request("coinbase", List.of("BTC-USD", "SOL-USD"), start, end, 10, .7, null).validate();
         } finally {
             try (var paths = Files.walk(directory)) {
                 for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
@@ -122,7 +122,7 @@ public final class CoinbaseHistoryConcurrencyTest {
             return from.datesUntil(until).map(date -> candle(date, 101)).collect(Collectors.joining(",", "[", "]"));
         }));
         try {
-            var request = new Portfolio.Request("coinbase", List.of("BTC-USD", "SOL-USD"), start, end, 10, .7);
+            var request = new Portfolio.Request("coinbase", List.of("BTC-USD", "SOL-USD"), start, end, 10, .7, null);
             var btc = history.download("BTC-USD", start, end);
             var sol = history.download("SOL-USD", start, end);
             if (!Portfolio.commonDates(request, List.of(btc, btc.tailMap(resumed, true))).getFirst().equals(resumed))

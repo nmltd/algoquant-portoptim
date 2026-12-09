@@ -1,0 +1,164 @@
+import {useRef, useState, type DragEvent} from 'react';
+import {Icon, type IconName} from '../components/Icon';
+import {readPriceFile, readPriceLink} from '../lib/api';
+import {saveFile} from '../lib/download';
+import {count, day} from '../lib/format';
+import type {PriceTable} from '../types';
+
+export type Mode = 'market' | 'upload' | 'link';
+export const MAX_ASSETS = 8;
+
+const modes: {id: Mode; label: string; icon: IconName}[] = [
+  {id: 'market', label: 'Market data', icon: 'database'},
+  {id: 'upload', label: 'Upload file', icon: 'upload'},
+  {id: 'link', label: 'Link', icon: 'link'}
+];
+
+interface Props {
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  provider: string;
+  onProvider: (provider: string) => void;
+  symbols: string;
+  onSymbols: (symbols: string) => void;
+  table: PriceTable | null;
+  onTable: (table: PriceTable | null) => void;
+  selected: string[];
+  onSelected: (selected: string[]) => void;
+}
+
+/** A small example in the expected layout: dates first, then one price column per asset. */
+export function sampleCsv(): string {
+  const rows = ['Date,Global Equity,Bond Fund,Gold'];
+  const price = [100, 100, 100];
+  const date = new Date(Date.UTC(2023, 0, 2));
+  for (let i = 0; rows.length <= 400; i++) {
+    if (date.getUTCDay() % 6 !== 0) {
+      price[0] *= 1 + 0.0004 + 0.011 * Math.sin(i * 1.7) * Math.cos(i * 0.31);
+      price[1] *= 1 + 0.0001 + 0.003 * Math.sin(i * 2.3 + 1);
+      price[2] *= 1 + 0.0002 + 0.008 * Math.cos(i * 1.1 + 2) * Math.sin(i * 0.17);
+      rows.push(date.toISOString().slice(0, 10) + ',' + price.map(p => p.toFixed(2)).join(','));
+    }
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  return rows.join('\n') + '\n';
+}
+
+function Preview({table, selected, onSelected, onClear}: {
+  table: PriceTable; selected: string[]; onSelected: (s: string[]) => void; onClear: () => void;
+}) {
+  const toggle = (name: string) => onSelected(selected.includes(name)
+    ? selected.filter(s => s !== name)
+    : table.columns.map(c => c.name).filter(n => n === name || selected.includes(n)));
+  return <div className="data-preview">
+    <div className="data-file">
+      <Icon name="file"/>
+      <div><strong>{table.name}</strong>
+        <p className="hint">{count(table.dates.length)} rows</p>
+        <p className="hint">{day(table.dates[0])} → {day(table.dates.at(-1)!)}</p></div>
+      <button type="button" className="btn small" onClick={onClear}>Change</button>
+    </div>
+    <fieldset className="column-picker">
+      <legend>Assets to include <span className="hint">{selected.length} of {MAX_ASSETS} max</span></legend>
+      {table.columns.map(column => {
+        const checked = selected.includes(column.name);
+        const filled = column.values.filter(v => v !== null).length / table.dates.length;
+        return <label key={column.name} className={'pick' + (checked ? ' checked' : '')}>
+          <input type="checkbox" checked={checked} disabled={!checked && selected.length >= MAX_ASSETS} onChange={() => toggle(column.name)}/>
+          <span className="pick-name">{column.name}</span>
+          <span className="pick-meta" title="Share of dates with a price">{Math.round(filled * 100)}%</span>
+        </label>;
+      })}
+    </fieldset>
+    {table.warnings.length > 0 && <details className="warnings">
+      <summary>{table.warnings.length} note{table.warnings.length === 1 ? '' : 's'} about this file</summary>
+      <ul>{table.warnings.map(w => <li key={w}>{w}</li>)}</ul>
+    </details>}
+  </div>;
+}
+
+/** Where the prices come from: a market data provider, an uploaded file or a link to one. */
+export function PriceSource(props: Props) {
+  const {mode, onMode, table, onTable} = props;
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [link, setLink] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const load = async (read: () => Promise<PriceTable>) => {
+    setLoading(true);
+    setError('');
+    try {
+      onTable(await read());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The file could not be read.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  const loadFile = (file: File | undefined) => { if (file) void load(() => readPriceFile(file)); };
+  const loadLink = () => {
+    if (!link.trim()) { setError('Paste a link to a file.'); return; }
+    void load(() => readPriceLink(link.trim()));
+  };
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    loadFile(event.dataTransfer.files[0]);
+  };
+  const switchMode = (next: Mode) => {
+    setError('');
+    onMode(next);
+  };
+
+  return <div className="price-source">
+    <div className="segmented wide" role="radiogroup" aria-label="Price data">
+      {modes.map(m => <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => switchMode(m.id)}>
+        <Icon name={m.icon}/>{m.label}
+      </button>)}
+    </div>
+
+    {mode === 'market' && <>
+      <label htmlFor="source">Provider</label>
+      <select id="source" name="source" value={props.provider} onChange={event => props.onProvider(event.target.value)}>
+        <option value="yahoo">Yahoo Finance · US stocks and ETFs</option>
+        <option value="coinbase">Coinbase · crypto in USD</option>
+      </select>
+      <label htmlFor="symbols">Assets</label>
+      <input id="symbols" name="symbols" required aria-describedby="asset-help" value={props.symbols}
+        onChange={event => props.onSymbols(event.target.value)}/>
+      <small id="asset-help">2–8 tickers, comma-separated</small>
+    </>}
+
+    {mode !== 'market' && table && <Preview table={table} selected={props.selected} onSelected={props.onSelected}
+      onClear={() => { onTable(null); setError(''); }}/>}
+
+    {mode === 'upload' && !table && <>
+      <label className={'dropzone' + (dragging ? ' dragging' : '') + (loading ? ' loading' : '')}
+        onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+        <Icon name="upload"/>
+        <span><strong>{loading ? 'Reading file…' : 'Drop a file here'}</strong> or <u>browse</u></span>
+        <span className="hint">CSV or .xlsx · up to 5 MB</span>
+        <input ref={fileInput} type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          aria-label="Price file" disabled={loading} onChange={event => { loadFile(event.target.files?.[0]); event.target.value = ''; }}/>
+      </label>
+      <p className="hint">Dates in one column, one price column per asset.{' '}
+        <button type="button" className="link-btn" onClick={() => saveFile('portoptim-sample.csv', sampleCsv(), 'text/csv;charset=utf-8')}>
+          Sample file</button></p>
+    </>}
+
+    {mode === 'link' && !table && <>
+      <label htmlFor="data-link">Link to a sheet or file</label>
+      <div className="inline-field">
+        <input id="data-link" type="url" inputMode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value={link}
+          disabled={loading} onChange={event => setLink(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); loadLink(); } }}/>
+        <button type="button" className="btn" disabled={loading} onClick={loadLink}>{loading ? 'Loading…' : 'Load'}</button>
+      </div>
+      <p className="hint">A public Google Sheet, or a .csv / .xlsx link. Drive and Dropbox links work too.</p>
+    </>}
+
+    {error && <p className="field-error" role="alert">{error}</p>}
+  </div>;
+}

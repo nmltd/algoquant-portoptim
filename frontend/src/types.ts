@@ -1,5 +1,12 @@
 // JSON shapes returned by the Java server (see Portfolio.java and PerformanceAnalysis.java).
 
+/** Prices sent with a run on the user's own data. Saved reports keep only the name. */
+export interface CustomData {
+  name: string;
+  dates?: string[] | null;
+  series?: Record<string, (number | null)[]> | null;
+}
+
 export interface RunRequest {
   source: string;
   symbols: string[];
@@ -7,6 +14,15 @@ export interface RunRequest {
   end: string;
   risk: number;
   trainingShare: number;
+  data?: CustomData | null;
+}
+
+/** A user's price file as the server read it (PriceTable.java). */
+export interface PriceTable {
+  name: string;
+  dates: string[];
+  columns: {name: string; values: (number | null)[]}[];
+  warnings: string[];
 }
 
 export interface RunStats {

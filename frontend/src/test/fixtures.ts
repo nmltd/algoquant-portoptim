@@ -1,5 +1,5 @@
 import {vi} from 'vitest';
-import type {Analysis, Measure, Run} from '../types';
+import type {Analysis, Measure, PriceTable, Run} from '../types';
 
 export const RUN_ID = '0b7c5c1e-9f8a-4b4e-8d1e-2f3a4b5c6d7e';
 
@@ -56,8 +56,32 @@ export function mockServer({analysisStatus = 200, runStatus = 201} = {}) {
     if (url === '/api/runs/' + RUN_ID + '/performance')
       return analysisStatus === 200 ? json(200, analysis()) : json(analysisStatus, {error: 'busy'});
     if (url === '/api/runs/' + RUN_ID) return json(200, run());
+    if (url === '/api/data' && init?.method === 'POST') {
+      if (typeof init.body === 'string') {
+        const link = JSON.parse(init.body).url as string;
+        return link.includes('private')
+          ? json(422, {error: 'The link could not be opened (HTTP 403). Share the file so that anyone with the link can view it.'})
+          : json(200, priceTable());
+      }
+      return json(200, priceTable());
+    }
     return json(404, {error: 'Run not found.'});
   });
   vi.stubGlobal('fetch', fetch);
   return calls;
+}
+
+/** What the server returns for an uploaded file: 100 weekdays of three assets, one with a gap. */
+export function priceTable(): PriceTable {
+  const dates: string[] = [];
+  for (let d = new Date(Date.UTC(2024, 0, 1)); dates.length < 100; d.setUTCDate(d.getUTCDate() + 1))
+    if (d.getUTCDay() % 6 !== 0) dates.push(d.toISOString().slice(0, 10));
+  return {
+    name: 'prices.xlsx', dates, warnings: ['“Gold”: 1 non-numeric cell was treated as missing.'],
+    columns: [
+      {name: 'Equity Fund', values: dates.map((_, i) => 100 + i)},
+      {name: 'Bond Fund', values: dates.map((_, i) => 50 + (i % 5))},
+      {name: 'Gold', values: dates.map((_, i) => i === 3 ? null : 20 + i / 10)}
+    ]
+  };
 }

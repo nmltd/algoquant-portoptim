@@ -23,6 +23,8 @@ public final class App {
     private static final String PAGES = "/|/markowitz/basic/?";
     /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
     private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css)";
+    /** Run inputs can include uploaded prices: up to 8 columns of 50,000 rows. */
+    private static final int MAX_RUN_BYTES = 8 * 1024 * 1024;
     private static final RunStore STORE = new RunStore();
     private static final Semaphore RUN_SLOTS = new Semaphore(3);
 
@@ -47,6 +49,8 @@ public final class App {
                 json(exchange, 200, Map.of("status", "ok"));
             } else if (method.equals("POST") && path.equals("/api/runs")) {
                 create(exchange);
+            } else if (method.equals("POST") && path.equals("/api/data")) {
+                data(exchange);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}/performance(\\.xlsx)?")) {
                 performance(exchange, path);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}")) {
@@ -152,8 +156,8 @@ public final class App {
             return;
         }
         try {
-            byte[] input = exchange.getRequestBody().readNBytes(8193);
-            if (input.length > 8192) {
+            byte[] input = exchange.getRequestBody().readNBytes(MAX_RUN_BYTES + 1);
+            if (input.length > MAX_RUN_BYTES) {
                 error(exchange, 413, "Run inputs are too large.");
                 return;
             }
@@ -162,6 +166,40 @@ public final class App {
             var body = JSON.toJson(report);
             STORE.write(report.id(), body);
             send(exchange, 201, "application/json", body.getBytes(StandardCharsets.UTF_8));
+        } finally {
+            RUN_SLOTS.release();
+        }
+    }
+
+    private record DataLink(String url) {}
+
+    /**
+     * Reads a user's price file for preview: the request body is the file itself, or JSON {"url": ...} naming a
+     * link the server downloads. Nothing is stored; the browser sends the chosen columns back with the run.
+     */
+    private static void data(HttpExchange exchange) throws Exception {
+        if (!RUN_SLOTS.tryAcquire()) {
+            error(exchange, 429, "The service is busy. Try again shortly.");
+            return;
+        }
+        try {
+            var type = exchange.getRequestHeaders().getFirst("Content-Type");
+            boolean link = type != null && type.split(";")[0].trim().equalsIgnoreCase("application/json");
+            byte[] input = exchange.getRequestBody().readNBytes((link ? 8192 : PriceTable.MAX_BYTES) + 1);
+            if (input.length > (link ? 8192 : PriceTable.MAX_BYTES)) {
+                error(exchange, 413, link ? "The link is too long." : "Files are limited to 5 MB.");
+                return;
+            }
+            PriceTable table;
+            if (link) {
+                var request = JSON.fromJson(new String(input, StandardCharsets.UTF_8), DataLink.class);
+                var download = RemoteData.fetch(request == null ? null : request.url());
+                table = PriceTable.parse(download.name(), download.bytes());
+            } else {
+                String name = exchange.getRequestHeaders().getFirst("X-File-Name");
+                table = PriceTable.parse(name == null ? null : java.net.URLDecoder.decode(name, StandardCharsets.UTF_8), input);
+            }
+            json(exchange, 200, table);
         } finally {
             RUN_SLOTS.release();
         }
