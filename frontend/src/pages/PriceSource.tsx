@@ -1,7 +1,6 @@
 import {useRef, useState, type DragEvent, type KeyboardEvent} from 'react';
 import {Icon, type IconName} from '../components/Icon';
 import {readPriceFile, readPriceLink} from '../lib/api';
-import {saveFile} from '../lib/download';
 import {count, day} from '../lib/format';
 import type {PriceTable} from '../types';
 
@@ -27,21 +26,29 @@ interface Props {
   onSelected: (selected: string[]) => void;
 }
 
-/** A small example in the expected layout: dates first, then one price column per asset. */
-export function sampleCsv(): string {
-  const rows = ['Date,Global Equity,Bond Fund,Gold'];
-  const price = [100, 100, 100];
-  const date = new Date(Date.UTC(2023, 0, 2));
-  for (let i = 0; rows.length <= 400; i++) {
-    if (date.getUTCDay() % 6 !== 0) {
-      price[0] *= 1 + 0.0004 + 0.011 * Math.sin(i * 1.7) * Math.cos(i * 0.31);
-      price[1] *= 1 + 0.0001 + 0.003 * Math.sin(i * 2.3 + 1);
-      price[2] *= 1 + 0.0002 + 0.008 * Math.cos(i * 1.1 + 2) * Math.sin(i * 0.17);
-      rows.push(date.toISOString().slice(0, 10) + ',' + price.map(p => p.toFixed(2)).join(','));
-    }
-    date.setUTCDate(date.getUTCDate() + 1);
-  }
-  return rows.join('\n') + '\n';
+/**
+ * Public sample files in the expected layout (frontend/public/samples), served by the live site so the link
+ * loader can read them from anywhere. The Link box starts with the CSV, so Load works straight away.
+ */
+const SAMPLE_ORIGIN = 'https://portoptim.nmfin.tech';
+export const SAMPLE_CSV_URL = SAMPLE_ORIGIN + '/samples/portoptim-sample.csv';
+export const SAMPLE_XLSX_URL = SAMPLE_ORIGIN + '/samples/portoptim-sample.xlsx';
+
+/** The first rows of the sample file: the one layout both Upload file and Link accept. */
+const formatRows = [['Date', 'Global Equity', 'Bond Fund', 'Gold'], ['2023-01-02', '100.04', '100.26', '100.02'],
+  ['2023-01-03', '101.12', '100.23', '99.90'], ['2023-01-04', '100.93', '100.05', '99.79']];
+
+function FormatExample() {
+  return <details className="format-example">
+    <summary>File format · same for upload and link</summary>
+    <table className="data-table">
+      <thead><tr>{formatRows[0].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{formatRows.slice(1).map(row => <tr key={row[0]}>
+        {row.map((cell, i) => <td key={i} className={i ? 'num' : undefined}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+    <p className="hint">Header row, dates in one column, one price column per asset. Sample:{' '}
+      <a href={SAMPLE_CSV_URL} download>CSV</a> · <a href={SAMPLE_XLSX_URL} download>Excel</a></p>
+  </details>;
 }
 
 function Preview({table, selected, onSelected, onClear}: {
@@ -82,7 +89,7 @@ export function PriceSource(props: Props) {
   const {mode, onMode, table, onTable} = props;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(SAMPLE_CSV_URL);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const modeButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -164,9 +171,7 @@ export function PriceSource(props: Props) {
         <input ref={fileInput} type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           aria-label="Price file" disabled={loading} onChange={event => { loadFile(event.target.files?.[0]); event.target.value = ''; }}/>
       </label>
-      <p className="hint">Dates in one column, one price column per asset.{' '}
-        <button type="button" className="link-btn" onClick={() => saveFile('portoptim-sample.csv', sampleCsv(), 'text/csv;charset=utf-8')}>
-          Sample file</button></p>
+      <FormatExample/>
     </>}
 
     {mode === 'link' && !table && <>
@@ -177,7 +182,9 @@ export function PriceSource(props: Props) {
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); loadLink(); } }}/>
         <button type="button" className="btn" disabled={loading} onClick={loadLink}>{loading ? 'Loading…' : 'Load'}</button>
       </div>
-      <p className="hint">A public Google Sheet, or a .csv / .xlsx link. Drive and Dropbox links work too.</p>
+      <p className="hint">Pre-filled with a sample file. Replace it with a public Google Sheet, a .csv / .xlsx link, or a
+        Drive or Dropbox link.</p>
+      <FormatExample/>
     </>}
 
     {error && <p className="field-error" role="alert">{error}</p>}

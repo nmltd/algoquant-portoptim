@@ -5,7 +5,8 @@ import {renderStaticHtml} from '../report/exportHtml';
 import {testHighlights} from '../report/Highlights';
 import {StaticReport} from '../report/PerformanceReport';
 import {MarkowitzBasic, previousWeekday} from './MarkowitzBasic';
-import {sampleCsv} from './PriceSource';
+import sampleFile from '../../public/samples/portoptim-sample.csv?raw';
+import {SAMPLE_CSV_URL, SAMPLE_XLSX_URL} from './PriceSource';
 
 const byId = (id: string) => document.getElementById(id)!;
 
@@ -303,8 +304,28 @@ describe('Your own data (issue #19)', () => {
     expect(screen.getByLabelText('End date').getAttribute('min')).toBe('2021-03-01');
   });
 
-  it('offers a sample file in the expected layout', () => {
-    const lines = sampleCsv().trim().split('\n');
+  it('starts the Link box on the public sample file, which loads as is', async () => {
+    const calls = mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Link'}));
+    expect(screen.getByLabelText('Link to a sheet or file')).toHaveProperty('value', SAMPLE_CSV_URL);
+    expect(screen.getByText('File format · same for upload and link')).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Excel'}).getAttribute('href')).toBe(SAMPLE_XLSX_URL);
+    fireEvent.click(screen.getByRole('button', {name: 'Load'}));
+    await screen.findByText('prices.xlsx');
+    expect(JSON.parse(String(calls.at(-1)!.init!.body))).toEqual({url: SAMPLE_CSV_URL});
+  });
+
+  it('shows the same format example on the Upload tab', () => {
+    mockServer();
+    render(<MarkowitzBasic/>);
+    fireEvent.click(screen.getByRole('radio', {name: 'Upload file'}));
+    expect(screen.getByText('File format · same for upload and link')).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'CSV'}).getAttribute('href')).toBe(SAMPLE_CSV_URL);
+  });
+
+  it('ships a sample file in the expected layout', () => {
+    const lines = sampleFile.trim().split('\n');
     expect(lines[0]).toBe('Date,Global Equity,Bond Fund,Gold');
     expect(lines).toHaveLength(401);
     expect(lines[1]).toMatch(/^2023-01-02,\d+\.\d\d,\d+\.\d\d,\d+\.\d\d$/);
