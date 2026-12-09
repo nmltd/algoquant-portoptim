@@ -51,7 +51,7 @@ public final class AllPerformanceMeasures {
     private final double[] daily;
     private final String benchmarkError;
     private final SimpleTradeCalculator trades = new SimpleTradeCalculator();
-    private static final String PERIOD_NOTE = "Simple returns; calendar buckets with flat values outside partial edge periods. Calendar-daily buckets include non-trading dates.";
+    private static final String PERIOD_NOTE = "Simple returns per calendar period. A period the test covers only partly is filled with unchanged values, and daily periods include non-trading days.";
 
     /**
      * Captures the inputs used by the library's performance-measure constructors.
@@ -84,26 +84,27 @@ public final class AllPerformanceMeasures {
         measure(g,"Profit / loss (including open positions)","USD","",new ProfitLoss());
         measure(g,"Realized profit / loss","USD","Closed trades only.",new ProfitLossRealized());
         measure(g,"Profit before transaction fees","USD","",new ProfitNoTransactionFee());
-        measure(g,"Profit after transaction fees","USD","Zero-cost simulation.",new ProfitAfterTransactionFee());
-        measure(g,"Cumulative return","fraction","Account return, not an invested-share return.",new CumulativeReturn());
-        measure(g,"Sum of simple returns","fraction","Arithmetic sum of successive NAV returns.",new SumReturn());
+        measure(g,"Profit after transaction fees","USD","No fees are charged in this simulation.",new ProfitAfterTransactionFee());
+        measure(g,"Cumulative return","fraction","Return on the whole account, not on the invested part.",new CumulativeReturn());
+        measure(g,"Sum of simple returns","fraction","Sum of the period-to-period returns, without compounding.",new SumReturn());
         unavailable(g,"Dividend-adjusted profit / loss","DividendAdjustedProfitLoss",
-            "Not applicable: adjusted-close input already incorporates adjustments; separate dividend cash-flow data is not supplied.");
+            "Not applicable: adjusted prices already include dividends, and separate dividend payments are not supplied.");
         g = "Drawdown and exposure";
-        measure(g,"Maximum drawdown magnitude","USD","Positive loss magnitude in portfolio value.",new MaxDrawdown());
-        measure(g,"Maximum drawdown magnitude","fraction","Positive loss magnitude relative to running NAV high.",new MaxDrawdownPercentage());
-        measure(g,"Maximum drawdown duration","calendar days","Elapsed time, not trading sessions.",new MaxDrawdownDuration(Duration.ofDays(1)));
+        // One label each: the same name on both rows left only the unit to tell them apart.
+        measure(g,"Maximum drawdown / value","USD","Largest fall from a previous high, in portfolio value. Shown as a positive number.",new MaxDrawdown());
+        measure(g,"Maximum drawdown / percentage","fraction","Largest fall from a previous high, as a share of that high. Shown as a positive number.",new MaxDrawdownPercentage());
+        measure(g,"Maximum drawdown duration","calendar days","Elapsed calendar days, not trading days.",new MaxDrawdownDuration(Duration.ofDays(1)));
         for (ExposureType type : ExposureType.values()) {
-            measure(g,"Maximum exposure / "+type,"USD","Library cash-flow exposure definition.",new MaxExposure(type));
+            measure(g,"Maximum exposure / "+type,"USD","Exposure as the library defines it, from cash flows.",new MaxExposure(type));
             measure(g,"Profit / maximum exposure / "+type,"ratio","",new ProfitOverMaxExposure(type));
         }
         g = "Trading and costs";
         measure(g,"Execution count","count","Fills, not completed round trips.",new ExecutionCount());
         measure(g,"Commission","USD","Commission rate = 0.",new Commission(0));
-        measure(g,"Commission / profit","ratio","Commission rate = 0; undefined when denominator is zero.",new CommissionProfitRatio(0));
+        measure(g,"Commission / profit","ratio","Commission rate = 0. No value when profit is zero.",new CommissionProfitRatio(0));
         measure(g,"Transaction fee / percentage","USD","Percentage fee = 0.",new TransactionFeeByPercentage(0));
         measure(g,"Transaction fee / contract","USD","Fee per unit = 0; lot size = 1.",new TransactionFeeByContract(0,1));
-        measure(g,"Win / loss count ratio","ratio","Closed trades; zero losing trades can produce infinity.",new WinLossRatio(trades));
+        measure(g,"Win / loss count ratio","ratio","Closed trades. Infinite when there are no losing trades.",new WinLossRatio(trades));
         measure(g,"Win / loss size ratio","ratio","Closed trades.",new WinLossSizeRatio(trades));
 
         LocalDateTimeInterval monthly = MeasureUtils.alignIntervalMonthly(interval);
@@ -122,30 +123,31 @@ public final class AllPerformanceMeasures {
             measure(g,"Negative-return periods","count",PERIOD_NOTE,new PeriodReturnsNegative(w,p));
             measure(g,"Downside deviation","fraction","Target per-period return = 0. "+PERIOD_NOTE,new DownsideDeviation(w,p,ReturnsCalculators.SIMPLE,0));
             measure(g,"Sortino ratio","ratio","Target per-period return = 0. "+PERIOD_NOTE,new SortinoRatio(0,w,p));
-            measure(g,"Information ratio","ratio","Constant per-period benchmark return = 0. "+PERIOD_NOTE,new InformationRatioForPeriods(p,ReturnsCalculators.SIMPLE,0));
+            measure(g,"Information ratio","ratio","Benchmark return per period = 0. "+PERIOD_NOTE,new InformationRatioForPeriods(p,ReturnsCalculators.SIMPLE,0));
             measure(g,"Omega / summation","ratio","Loss threshold = 0. "+PERIOD_NOTE,new OmegaForPeriods(p,ReturnsCalculators.SIMPLE,0,new OmegaBySummation()));
             measure(g,"Omega / option-pricing definition","ratio","Loss threshold = 0. "+PERIOD_NOTE,new OmegaForPeriods(p,ReturnsCalculators.SIMPLE,0,new OmegaByOptionPricing()));
             measure(g,"Sharpe-Omega","ratio","Loss threshold = 0. "+PERIOD_NOTE,new OmegaForPeriods(p,ReturnsCalculators.SIMPLE,0,new SharpeOmega()));
         }
         g="Annual and rolling statistics";
-        measure(g,"Average annual rate of return","fraction","Library annual buckets, including flat-padded partial edge years; not elapsed-time CAGR.",new AverageAnnualRateOfReturn(yearly));
-        measure(g,"Monthly Sharpe, annualized","ratio","Risk-free rate = 0; monthly ratio times sqrt(12).",new SharpeRatioMonthlyAnnualized(ReturnsCalculators.SIMPLE,0));
-        measure(g,"Monthly Sortino, annualized","ratio","Monthly target = 0; monthly ratio times sqrt(12).",new SortinoRatioMonthlyAnnualized(monthly,0));
-        measure(g,"Calmar ratio","ratio","Library annual-return numerator / maximum NAV drawdown fraction.",new CalmarRatio(yearly));
+        measure(g,"Average annual rate of return","fraction","Average of calendar-year returns, where a year the test covers only partly is filled with unchanged values. Not the annualized return over elapsed time.",new AverageAnnualRateOfReturn(yearly));
+        measure(g,"Monthly Sharpe, annualized","ratio","Risk-free rate = 0. The monthly ratio times the square root of 12.",new SharpeRatioMonthlyAnnualized(ReturnsCalculators.SIMPLE,0));
+        measure(g,"Monthly Sortino, annualized","ratio","Monthly target = 0. The monthly ratio times the square root of 12.",new SortinoRatioMonthlyAnnualized(monthly,0));
+        measure(g,"Calmar ratio","ratio","Average annual rate of return divided by the maximum drawdown percentage.",new CalmarRatio(yearly));
         for(int years:new int[]{1,3}) {
-            measure(g,"Average rolling annual return / "+years+" years","fraction","Annually sampled "+years+"-year windows; N/A if history is insufficient.",new RollingAnnualReturnAverage(years));
-            measure(g,"Minimum rolling annual return / "+years+" years","fraction","Annually sampled "+years+"-year windows.",new RollingAnnualReturnMin(years));
-            measure(g,"Maximum rolling annual return / "+years+" years","fraction","Annually sampled "+years+"-year windows.",new RollingAnnualReturnMax(years));
+            String span=years==1?"1 year":years+" years", sampled=years+"-year windows, sampled once a year.";
+            measure(g,"Average rolling annual return / "+span,"fraction",sampled+" No value when the history is too short.",new RollingAnnualReturnAverage(years));
+            measure(g,"Minimum rolling annual return / "+span,"fraction",sampled,new RollingAnnualReturnMin(years));
+            measure(g,"Maximum rolling annual return / "+span,"fraction",sampled,new RollingAnnualReturnMax(years));
             final int y=years;
-            number(g,"Rolling annual-return sample count / "+years+" years","RollingAnnualReturns","count",
-                "Number of completed annually sampled windows.",()->new RollingAnnualReturns(y).values(nav).size());
+            number(g,"Rolling annual-return sample count / "+span,"RollingAnnualReturns","count",
+                "Completed "+sampled,()->new RollingAnnualReturns(y).values(nav).size());
         }
         g="Trade return ratios";
         measure(g,"Information ratio / trades","ratio","Benchmark trade return = 0.",new InformationRatioForTrades());
         measure(g,"Omega / trades / summation","ratio","Loss threshold = 0.",new OmegaForTrades(0,new OmegaBySummation(),trades));
         measure(g,"Omega / trades / option pricing","ratio","Loss threshold = 0.",new OmegaForTrades(0,new OmegaByOptionPricing(),trades));
         measure(g,"Sharpe-Omega / trades","ratio","Loss threshold = 0.",new OmegaForTrades(0,new SharpeOmega(),trades));
-        number(g,"Information ratio / trading-day sample","InformationRatio","ratio","Constant benchmark = 0; not annualized.",()->new InformationRatio().valueOf(daily.clone(),0));
+        number(g,"Information ratio / trading-day sample","InformationRatio","ratio","Benchmark return = 0; not annualized.",()->new InformationRatio().valueOf(daily.clone(),0));
         unavailable(g,"Information ratio / zero investment","InformationRatioForZeroInvestment",
             "Not applicable: the zero-investment convention assumes zero initial capital.");
 
@@ -154,15 +156,15 @@ public final class AllPerformanceMeasures {
             String unit=field==PerTradeValue.Common.PNL?"USD":field==PerTradeValue.Common.RETURN?"fraction":field.name().substring("DURATION_IN_".length()).toLowerCase(Locale.ROOT);
             for(StatOnDistribution.Common stat:StatOnDistribution.Common.values()) {
                 String u=stat==StatOnDistribution.Common.VARIANCE?unit+" squared":unit;
-                measure(g,field+" / "+stat,u,"Closed trades only. Duration units are elapsed/calendar time.",
+                measure(g,field+" / "+stat,u,"Closed trades only. Durations are elapsed time, not trading time.",
                     new PerTradeStat(field+" / "+stat,trades,field,stat));
             }
         }
-        unavailable(g,"Pair-trade return","PerTradePairReturn","Not applicable: requires two traded products and matched long/short legs.");
+        unavailable(g,"Pair-trade return","PerTradePairReturn","Not applicable: needs two traded products with matched long and short legs.");
         unavailable("Custom measure builders","Filtered performance measure","PartialPerformanceMeasure",
-            "Not applicable: a user-defined execution/tag filter is required; this app runs one untagged strategy.");
+            "Not applicable: needs a filter on tagged trades; this app runs one untagged strategy.");
         unavailable("Custom measure builders","Linear combination of measures","LinearlyCombinedPerformanceMeasure",
-            "Not applicable: user-defined measures and weights are required; there is no unique standalone statistic.");
+            "Not applicable: needs measures and weights chosen by the user; there is no single value to report.");
 
         g="Benchmark-relative measures and CAPM";
         if(benchmark==null) {
@@ -170,7 +172,7 @@ public final class AllPerformanceMeasures {
                 unavailable(g,name,name,benchmarkError);
             for(Metric m:metrics) if(m.group.equals(g)) m.status="unavailable";
         } else {
-            String note="Comparison benchmark; monthly simple returns; risk-free rate = 0. "+PERIOD_NOTE;
+            String note="Against the comparison benchmark, monthly, with a risk-free rate of 0. "+PERIOD_NOTE;
             var month = Period.ofMonths(1);
             number(g, "CAPM alpha / monthly", "AlphaCAPM", "fraction", note,
                     () -> new AlphaCAPM(interval, month, benchmark, ReturnsCalculators.SIMPLE).valueOf(capm(interval, month)));
@@ -179,10 +181,10 @@ public final class AllPerformanceMeasures {
             number(g, "CAPM R-squared", "RSquaredCAPM", "ratio", note,
                     () -> new RSquaredCAPM(interval, month, benchmark, ReturnsCalculators.SIMPLE).valueOf(capm(interval, month)));
             measure(g, "Portfolio / benchmark level correlation", "ratio",
-                    "Correlation of sampled NAV and benchmark levels, not return correlation.",
+                    "Correlation of portfolio and benchmark values, not of their returns.",
                     new BenchmarkCorrelation(benchmark, Period.ofDays(1)));
             number(g, "Treynor ratio / annual samples", "TreynorRatio", "ratio",
-                    "Comparison benchmark; risk-free rate = 0; library annual sampling convention.",
+                    "Against the comparison benchmark, on calendar-year returns with a risk-free rate of 0.",
                     () -> {
                         var year = Period.ofYears(1);
                         double annualReturn = new PeriodReturnsCompound(yearly, year, ReturnsCalculators.SIMPLE).valueOf(nav);
@@ -193,7 +195,7 @@ public final class AllPerformanceMeasures {
         g="Value at risk and expected shortfall";
         for(double alpha:new double[]{.05,.01}) {
             String level=(alpha==.05?"95%":"99%");
-            String note="Signed lower-tail trading-day account RETURN at alpha="+alpha+"; not positive USD loss. No clamping or sign reversal.";
+            String note="Daily return in the lower tail at the "+level+" confidence level. A loss is negative: this is a return, not a loss amount.";
             number(g,"Historical VaR / "+level,"HistoricalVaR","fraction",note,()->new HistoricalVaR(alpha,capital,ReturnsCalculators.SIMPLE).valueOf(daily.clone()));
             number(g,"Analytic normal VaR / "+level,"AnalyticVaR","fraction",note,()->new AnalyticVaR(alpha,capital,ReturnsCalculators.SIMPLE).valueOf(daily.clone()));
             number(g,"Conditional VaR / "+level,"ConditionalVaR","fraction",note,()->new ConditionalVaR(alpha,capital,ReturnsCalculators.SIMPLE).valueOf(daily.clone()));
@@ -217,7 +219,7 @@ public final class AllPerformanceMeasures {
 
     private void measure(String group,String label,String unit,String note,PerformanceMeasure m) {
         if(navOnly && !(m instanceof NavMeasure)) {
-            unavailable(group,label,m.getClass().getSimpleName(),"Execution/position data is not supplied; this statistic cannot be inferred from NAV.");
+            unavailable(group,label,m.getClass().getSimpleName(),"Needs trade or position records, which this run does not have. It cannot be worked out from portfolio values alone.");
             metrics.get(metrics.size()-1).unit=unit;return;
         }
         number(group,label,m.getClass().getSimpleName(),unit,note,()->m instanceof NavMeasure
@@ -227,16 +229,16 @@ public final class AllPerformanceMeasures {
     private void number(String group,String label,String source,String unit,String note,DoubleSupplier calc) {
         Metric m=new Metric();m.group=group;m.label=label;m.sourceClass=source;m.unit=unit;m.detail=note;
         if(invalidImportedNav&&!Arrays.asList("StartBalance","EndBalance","ProfitLoss","MaxDrawdown","MaxDrawdownPercentage","MaxDrawdownDuration").contains(source)){
-            m.status="not_applicable";m.display="N/A";m.detail+=" Return-based statistics are not meaningful for a NAV path containing zero or negative values. Correct the source or choose a valid period.";metrics.add(m);return;
+            m.status="not_applicable";m.display="N/A";m.detail+=" Return statistics need portfolio values above zero throughout. Correct the data or choose another period.";metrics.add(m);return;
         }
         try {
             double v=calc.getAsDouble();
             m.status=Double.isFinite(v)?"ok":"undefined";
             m.value=Double.isFinite(v)?v:null;
             m.display=Double.isNaN(v)?"N/A":v==Double.POSITIVE_INFINITY?"+Infinity":v==Double.NEGATIVE_INFINITY?"-Infinity":Double.toString(v);
-            if(!Double.isFinite(v)) m.detail+=" Undefined/non-finite library output: insufficient samples, no losing observations, zero variance or zero denominator.";
+            if(!Double.isFinite(v)) m.detail+=" No value for this period: too few samples, no losing observations, zero variance or a zero denominator.";
         } catch(RuntimeException ex) {
-            m.status="unavailable";m.display="N/A";m.detail+=" Library calculation unavailable ("+ex.getClass().getSimpleName()+").";
+            m.status="unavailable";m.display="N/A";m.detail+=" The library could not calculate this measure.";
             System.err.println("Measure unavailable: "+source+" / "+label+" / "+ex.getClass().getSimpleName());
         }
         metrics.add(m);

@@ -18,7 +18,7 @@ import {StaticTimeline, TimelineChart} from './TimelineChart';
 type AnalysisState = {status: 'loading'} | {status: 'ready'; analysis: Analysis} | {status: 'failed'};
 
 const comparisonNote = 'Both portfolios over the test period';
-const benchmarkNote = (analysis: Analysis) => 'Benchmark: ' + analysis.benchmarkName + ' · N/A needs trade or position records';
+const benchmarkNote = (analysis: Analysis) => 'Benchmark: ' + analysis.benchmarkName + ' · N/A rows state the reason';
 const fallbackFields: [string, string, string][] = [['Total return', 'totalReturn', 'fraction'],
   ['Annualized return', 'annualReturn', 'fraction'], ['Volatility, annualized', 'volatility', 'fraction'],
   ['Sharpe ratio', 'sharpe', 'ratio'], ['Max drawdown', 'maxDrawdown', 'fraction']];
