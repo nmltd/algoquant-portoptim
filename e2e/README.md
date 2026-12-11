@@ -4,8 +4,10 @@ These check the two ways of bringing your own prices, uploading a CSV or Excel f
 
 ```sh
 e2e/run.sh                         # a local server on port 3000
-e2e/run.sh http://localhost:8088   # e.g. a Cloud Run service behind `gcloud run services proxy`
+e2e/run.sh https://portoptim.nmfin.tech   # production
 ```
+
+Production accepts traffic only through portoptim.nmfin.tech; its run.app address returns 404.
 
 `price_data_api.py` sends files and links to the API as the page does, runs the optimizer on what was read and fetches the saved run back. `price_data_ui.mjs` does the same in Chrome: it chooses and drops files, loads links, ticks columns, presses Run and reopens the report from its link. Both also check that unusable files and links are refused with a message.
 
