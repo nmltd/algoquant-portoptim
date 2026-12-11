@@ -43,10 +43,10 @@ fi
 if ! "${cloud[@]}" artifacts repositories describe portoptim --location="$region" >/dev/null 2>&1; then
   "${cloud[@]}" artifacts repositories create portoptim --repository-format=docker --location="$region"
 fi
-"${cloud[@]}" builds submit --region="$region" --tag="$image" .
-access=--no-allow-unauthenticated
-if [[ "${PUBLIC_APP:-0}" == 1 ]]; then access=--allow-unauthenticated; fi
+"${cloud[@]}" builds submit --region="$region" --config=scripts/cloudbuild.yaml --substitutions="_IMAGE=$image" .
+# Reachable only through the load balancer at portoptim.nmfin.tech, which serves everyone.
 "${cloud[@]}" run deploy "$service" --image="$image" --region="$region" --execution-environment=gen2 \
   --service-account="$account" --port=3000 --memory=768Mi --cpu=1 --concurrency=8 \
   --min-instances=1 --max-instances=3 --cpu-boost --timeout=60 \
-  --set-env-vars="RUN_BUCKET=$bucket" --set-secrets="/secrets/nm.lic=$secret:latest" "$access"
+  --set-env-vars="RUN_BUCKET=$bucket" --set-secrets="/secrets/nm.lic=$secret:latest" \
+  --ingress=internal-and-cloud-load-balancing --no-invoker-iam-check
