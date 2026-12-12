@@ -1,4 +1,4 @@
-import type {Analysis, PriceTable, Run, RunRequest} from '../types';
+import type {Analysis, PriceTable, Run, RunRequest, RunningRequest, RunningRun} from '../types';
 
 export const runIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -19,8 +19,27 @@ export function createRun(request: RunRequest): Promise<Run> {
   });
 }
 
-export function getRun(id: string): Promise<Run> {
-  return api<Run>(runPath(id));
+/** Saved runs of both tools share one address by ID. Only a Running Markowitz report lists rebalances. */
+const isRunning = (run: Run | RunningRun): run is RunningRun => Array.isArray((run as RunningRun).rebalances);
+
+/** A saved Basic Markowitz run. Refuses a Running Markowitz run, which this tool's page cannot show. */
+export async function getRun(id: string): Promise<Run> {
+  const run = await api<Run | RunningRun>(runPath(id));
+  if (isRunning(run)) throw new Error('This run ID is a Running Markowitz report. Open it on the Running Markowitz page.');
+  return run;
+}
+
+export function createRunningRun(request: RunningRequest): Promise<RunningRun> {
+  return api<RunningRun>('/api/runs/running', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(request)
+  });
+}
+
+/** A saved Running Markowitz run. Refuses a Basic Markowitz run, which has one set of weights. */
+export async function getRunningRun(id: string): Promise<RunningRun> {
+  const run = await api<Run | RunningRun>(runPath(id));
+  if (!isRunning(run)) throw new Error('This run ID is a Basic Markowitz report. Open it on the Basic Markowitz page.');
+  return run;
 }
 
 export async function getAnalysis(url: string, signal: AbortSignal): Promise<Analysis> {

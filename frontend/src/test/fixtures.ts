@@ -1,5 +1,5 @@
 import {vi} from 'vitest';
-import type {Analysis, Measure, PriceTable, Run} from '../types';
+import type {Analysis, Measure, PriceTable, Run, RunningRun} from '../types';
 
 export const RUN_ID = '0b7c5c1e-9f8a-4b4e-8d1e-2f3a4b5c6d7e';
 
@@ -19,6 +19,27 @@ export function run(overrides: Partial<Run> = {}): Run {
     equalWeight: {totalReturn: .145, annualReturn: .2, volatility: .15, sharpe: null, maxDrawdown: -.01},
     curve,
     notes: ['Target weights are reset each observation. Trading costs, borrow costs and taxes are excluded.'],
+    ...overrides
+  };
+}
+
+export const RUNNING_ID = '7d2e9a40-3c1b-4f6a-9e2d-5a6b7c8d9e0f';
+
+/** A Running Markowitz report over the same test period, with three rebalances. */
+export function runningRun(overrides: Partial<RunningRun> = {}): RunningRun {
+  const {created, engine, periodsPerYear, optimized, equalWeight, curve} = run();
+  return {
+    id: RUNNING_ID, created,
+    request: {source: 'yahoo', symbols: ['AAPL', 'MSFT'], start: '2020-01-01', end: '2024-02-01', risk: 10, trainingMonths: 24, rebalanceMonths: 6},
+    engine, methodLabel: 'Running Markowitz mean–variance', periodsPerYear,
+    testReturns: 29, firstDate: '2020-01-02', testStart: '2024-01-02', lastDate: '2024-01-31',
+    rebalances: [
+      {date: '2024-01-02', windowStart: '2022-01-03', trainingReturns: 501, weights: [.6, .4]},
+      {date: '2024-01-16', windowStart: '2022-01-18', trainingReturns: 500, weights: [.25, .75]},
+      {date: '2024-01-30', windowStart: '2022-01-31', trainingReturns: 502, weights: [1, 0]}
+    ],
+    optimized, equalWeight, curve,
+    notes: ['Target weights are refitted on each rebalance date and kept until the next.'],
     ...overrides
   };
 }
@@ -51,15 +72,19 @@ const json = (status: number, body: unknown) =>
  */
 export function mockServer({analysisStatus = 200, runStatus = 201, embedded = true} = {}) {
   const sent = () => run(embedded ? {performance: analysis()} : {});
+  const sentRunning = () => runningRun(embedded ? {performance: analysis()} : {});
   const calls: {url: string; init?: RequestInit}[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({url, init});
     if (url === '/api/runs' && init?.method === 'POST')
       return runStatus === 201 ? json(201, sent()) : json(runStatus, {error: 'Enter 2–8 distinct symbols.'});
-    if (url === '/api/runs/' + RUN_ID + '/performance')
+    if (url === '/api/runs/running' && init?.method === 'POST')
+      return runStatus === 201 ? json(201, sentRunning()) : json(runStatus, {error: 'Choose a training length of 1–120 months.'});
+    if (url === '/api/runs/' + RUN_ID + '/performance' || url === '/api/runs/' + RUNNING_ID + '/performance')
       return analysisStatus === 200 ? json(200, analysis()) : json(analysisStatus, {error: 'busy'});
     if (url === '/api/runs/' + RUN_ID) return json(200, sent());
+    if (url === '/api/runs/' + RUNNING_ID) return json(200, sentRunning());
     if (url === '/api/data' && init?.method === 'POST') {
       if (typeof init.body === 'string') {
         const link = JSON.parse(init.body).url as string;
