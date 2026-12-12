@@ -260,6 +260,8 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .tab-list [role=tab]:hover{color:var(--ink)}
 .tab-list [role=tab][aria-selected=true]{color:var(--teal);border-bottom-color:var(--teal)}
 .tab-panel{display:grid;gap:var(--gap);min-width:0}
+/* A wide table scrolls inside its card instead of widening the panel. */
+.tab-panel>*{min-width:0}
 .tab-panel[hidden]{display:none}
 
 /* Allocation */
@@ -375,6 +377,12 @@ input[type=range]{min-height:0;height:22px;padding:0;border:0;background:none;ac
 .data-table tbody th{font-weight:600}
 .measure-table{table-layout:fixed;min-width:920px}
 .col-value{width:156px}.col-diff{width:156px}.col-unit{width:172px}
+.running-weights thead th.asset{letter-spacing:0;text-transform:none;white-space:nowrap}
+.running-weights th .dot{display:inline-block;margin-right:6px}
+.running-weights th[scope=row],.running-weights td{white-space:nowrap}
+.running-weights th,.running-weights td{padding:11px 13px}
+.running-weights .mix{min-width:120px}
+.mix-strip{display:block;width:100%;height:12px;border-radius:3px}
 .data-table .measure-name{font-weight:400;overflow-wrap:anywhere}
 .measure-label{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-weight:600;color:var(--ink)}
 .measure-label sup{align-self:flex-start;margin-left:-6px;color:var(--teal);font-size:var(--fs-2xs);font-weight:700;line-height:1.2}

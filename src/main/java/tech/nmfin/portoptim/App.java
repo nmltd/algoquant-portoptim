@@ -8,6 +8,7 @@ import java.io.*;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.GZIPOutputStream;
@@ -21,7 +22,7 @@ public final class App {
             "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"
             + ("1".equals(System.getenv("PORTOPTIM_EMBED_PREVIEW")) ? "" : "; frame-ancestors 'none'");
     /** Paths of pages rendered by the React app. Keep in step with frontend/src/routes.tsx. */
-    private static final String PAGES = "/|/markowitz/basic/?";
+    private static final String PAGES = "/|/markowitz/(basic|running)/?";
     /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
     private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css)";
     /** Run inputs can include uploaded prices: up to 8 columns of 50,000 rows. */
@@ -114,7 +115,9 @@ public final class App {
             if (method.equals("GET") && path.equals("/healthz")) {
                 json(exchange, 200, Map.of("status", "ok"));
             } else if (method.equals("POST") && path.equals("/api/runs")) {
-                create(exchange);
+                create(exchange, inputs -> Portfolio.run(JSON.fromJson(inputs, Portfolio.Request.class)));
+            } else if (method.equals("POST") && path.equals("/api/runs/running")) {
+                create(exchange, inputs -> RunningMarkowitz.run(JSON.fromJson(inputs, RunningMarkowitz.Request.class)));
             } else if (method.equals("POST") && path.equals("/api/data")) {
                 data(exchange);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}/performance(\\.xlsx)?")) {
@@ -145,7 +148,7 @@ public final class App {
                 exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
                 exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
                 send(exchange, 200, path.endsWith(".csv") ? "text/csv" : SpreadsheetWorkbook.MIME, webResource(path));
-            } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|demo|deployment)\\.html|/docs/wiki\\.css")) {
+            } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|running|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
                     send(exchange, 200, type, Objects.requireNonNull(resource).readAllBytes());
@@ -188,7 +191,7 @@ public final class App {
                 error(exchange, 404, "Run not found.");
                 return;
             }
-            var report = JSON.fromJson(saved, Portfolio.Report.class);
+            var report = JSON.fromJson(saved, Portfolio.SavedTest.class);
             var analysis = analyze(report);
             if (path.endsWith(".xlsx")) {
                 var rows = report.curve().stream()
@@ -200,9 +203,15 @@ public final class App {
                                      "Equal-weight drawdown"}, rows);
                 var sheets = analysis.accounts().stream()
                         .map(account -> SpreadsheetWorkbook.statistics(account.measures())).toList();
-                byte[] workbook = SpreadsheetWorkbook.export(
-                        new String[]{"Markowitz statistics", "Equal-weight statistics", "Test-period data"},
-                        new String[]{sheets.get(0), sheets.get(1), data});
+                var names = new ArrayList<>(List.of("Markowitz statistics", "Equal-weight statistics", "Test-period data"));
+                var contents = new ArrayList<>(List.of(sheets.get(0), sheets.get(1), data));
+                // Only Running Markowitz has weights that change over the test period.
+                var running = JSON.fromJson(saved, RunningMarkowitz.Report.class);
+                if (running.rebalances() != null) {
+                    names.add("Running weights");
+                    contents.add(weightsSheet(running));
+                }
+                byte[] workbook = SpreadsheetWorkbook.export(names.toArray(String[]::new), contents.toArray(String[]::new));
                 exchange.getResponseHeaders().set("Content-Disposition",
                         "attachment; filename=portoptim-" + id + ".xlsx");
                 send(exchange, 200, SpreadsheetWorkbook.MIME, workbook);
@@ -214,8 +223,32 @@ public final class App {
         }
     }
 
+    /** One row per rebalance: its date, the start of its training window, the returns in it and each asset's weight. */
+    private static String weightsSheet(RunningMarkowitz.Report report) {
+        var headers = new ArrayList<>(List.of("Rebalance date", "Window start", "Training returns"));
+        headers.addAll(report.request().symbols());
+        int[] widths = new int[headers.size()];
+        Arrays.fill(widths, 18);
+        var sheet = SpreadsheetWorkbook.start(widths);
+        SpreadsheetWorkbook.header(sheet, headers.toArray(String[]::new));
+        var epoch = LocalDate.of(1899, 12, 30);
+        int row = 1;
+        for (var rebalance : report.rebalances()) {
+            row++;
+            sheet.append("<row r=\"").append(row).append("\">");
+            // Styles of the workbook: 4 is a date, 0 a plain number and 3 a percentage.
+            SpreadsheetWorkbook.number(sheet, "A" + row, (double) ChronoUnit.DAYS.between(epoch, LocalDate.parse(rebalance.date())), 4);
+            SpreadsheetWorkbook.number(sheet, "B" + row, (double) ChronoUnit.DAYS.between(epoch, LocalDate.parse(rebalance.windowStart())), 4);
+            SpreadsheetWorkbook.number(sheet, "C" + row, (double) rebalance.trainingReturns(), 0);
+            for (int a = 0; a < rebalance.weights().length; a++)
+                SpreadsheetWorkbook.number(sheet, SpreadsheetWorkbook.column(3 + a) + row, rebalance.weights()[a], 3);
+            sheet.append("</row>");
+        }
+        return SpreadsheetWorkbook.finish(sheet, SpreadsheetWorkbook.column(headers.size() - 1), row);
+    }
+
     /** The analysis of a run's test period against equal weight, kept for the next request for the same run. */
-    private static PerformanceAnalysis.Result analyze(Portfolio.Report report) {
+    private static PerformanceAnalysis.Result analyze(Portfolio.Tested report) {
         var cached = ANALYSES.get(report.id());
         if (cached != null) return cached;
         var analysis = analysisOf(report);
@@ -223,7 +256,7 @@ public final class App {
         return analysis;
     }
 
-    private static PerformanceAnalysis.Result analysisOf(Portfolio.Report report) {
+    private static PerformanceAnalysis.Result analysisOf(Portfolio.Tested report) {
         var dates = report.curve().stream().map(point -> LocalDate.parse(point.date())).toList();
         var optimized = new PerformanceAnalysis.Series("Markowitz",
                 report.curve().stream().map(Portfolio.Point::optimized).toList());
@@ -242,7 +275,7 @@ public final class App {
     private static String withAnalysis(String saved, boolean slotHeld) {
         boolean acquired = false;
         try {
-            var report = JSON.fromJson(saved, Portfolio.Report.class);
+            var report = JSON.fromJson(saved, Portfolio.SavedTest.class);
             if (!slotHeld && !ANALYSES.containsKey(report.id()) && !(acquired = RUN_SLOTS.tryAcquire())) return saved;
             var body = JsonParser.parseString(saved).getAsJsonObject();
             body.add("performance", JSON.toJsonTree(analyze(report)));
@@ -255,7 +288,12 @@ public final class App {
         }
     }
 
-    private static void create(HttpExchange exchange) throws Exception {
+    /** A model as the server runs it: the JSON inputs of a run in, the report to save and send back out. */
+    private interface Model {
+        Portfolio.Tested run(String inputs) throws Exception;
+    }
+
+    private static void create(HttpExchange exchange, Model model) throws Exception {
         var type = exchange.getRequestHeaders().getFirst("Content-Type");
         if (type == null || !type.split(";")[0].trim().equalsIgnoreCase("application/json")) {
             error(exchange, 415, "Send JSON run inputs.");
@@ -273,8 +311,7 @@ public final class App {
             return;
         }
         try {
-            var request = JSON.fromJson(new String(input, StandardCharsets.UTF_8), Portfolio.Request.class);
-            var report = Portfolio.run(request);
+            var report = model.run(new String(input, StandardCharsets.UTF_8));
             var body = JSON.toJson(report);
             STORE.write(report.id(), body);
             send(exchange, 201, "application/json", withAnalysis(body, true).getBytes(StandardCharsets.UTF_8));

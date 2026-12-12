@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Running Markowitz tutorial · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<body><main><nav aria-label="Documentation">
+<a href="index.html">Getting started</a>
+<a href="usage.html">Usage</a>
+<a href="markowitz.html">Markowitz</a>
+<a href="running.html" aria-current="page">Running Markowitz</a>
+<a href="demo.html">Demo</a>
+</nav><article><h1>Running Markowitz tutorial</h1>
+<p>Running Markowitz repeats the <a href="markowitz.html">Basic Markowitz</a> fit on a schedule. Basic Markowitz fits one set of weights on the first part of the price history and holds it for the rest. Running Markowitz refits the weights at each rebalance date, using only the most recent prices before that date, so the allocation follows the market as it changes. This is often called a rolling-window or walk-forward test.</p>
+<h2>The two inputs</h2>
+<table><thead><tr><th>Input</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Training length</td><td>How much price history each fit uses, counted back from its rebalance date. 1–120 months. For example, 24 months.</td></tr>
+<tr><td>Rebalance frequency</td><td>The time from one refit of the weights to the next. 1–60 months. For example, 6 months.</td></tr>
+</tbody></table>
+<p>The assets, the date range and risk aversion work as they do for Basic Markowitz. There is no training percentage: the training length takes its place.</p>
+<h2>The schedule</h2>
+<ol>
+<li>The first rebalance is one training length after the first price date. That is the first date with a full training window behind it.</li>
+<li>Each later rebalance follows one rebalance interval after the one before. Dates are counted in calendar months from the first price date, so a schedule that starts on a month end stays on month ends.</li>
+<li>A rebalance due on a day without prices, such as a weekend or a market holiday, moves to the next day that has them.</li>
+<li>At each rebalance the weights are fitted on the returns from one training length before that date up to that date. Prices after the rebalance date are never used.</li>
+<li>The weights are held until the next rebalance. The last set is held to the end of the price history.</li>
+</ol>
+<p>For example, take stock prices from 2 January 2020 with a 24-month training length and a 6-month rebalance frequency. The first rebalance is on 3 January 2022, fitted on prices from 3 January 2020. The second is due on 2 July 2022, a Saturday before a market holiday, so it happens on 5 July 2022 and is fitted on prices from 6 July 2020. The third is on 3 January 2023, and so on to the end of the prices.</p>
+<p>Each training window needs at least two returns per asset, and the history must leave at least 12 returns after the first rebalance. A rebalance that falls on the last price date is left out, because no return follows it.</p>
+<h2>Test-period evaluation</h2>
+<p>The test period runs from the first rebalance to the last price date. Profit and loss and every statistic are calculated by the same code as for Basic Markowitz, so the two reports can be compared line by line. See <a href="markowitz.html">Test-period evaluation and Performance analysis</a> in the Basic Markowitz tutorial for each calculation. The benchmark is again an equal-weight portfolio on the same dates.</p>
+<p>Between rebalances the portfolio is reset to its target weights at each observation, as in Basic Markowitz. The rebalance frequency therefore sets how often the targets are estimated again. It does not let the weights drift with prices in between. Commissions, slippage, borrow costs and taxes are excluded, so the report does not show the cost of trading into each new allocation.</p>
+<h2>Read the running weights</h2>
+<p>The Allocation tab lists one row per rebalance: its date, the first date of its training window, the weight of each asset, and a colored strip of the mix. Read down a column to see how one asset's weight changed over time.</p>
+<ul>
+<li>Large jumps from one row to the next mean the estimates changed a lot between windows. A longer training length or a higher risk aversion usually steadies them.</li>
+<li>An asset at 0.00% was left out by the optimizer on that date. It can return at a later rebalance.</li>
+<li>Export CSV and the Excel report's Running weights sheet contain the same table, with the number of returns in each window.</li>
+</ul>
+<h2>Choose the inputs</h2>
+<p>A longer training length gives steadier estimates of return and covariance and reacts more slowly when markets change. A shorter one reacts faster and is noisier. Rebalancing more often keeps the weights closer to the latest estimates. In real trading it also costs more, which this report leaves out.</p>
+<p>Try the same assets and dates in Basic Markowitz and compare. If you choose the training length and rebalance frequency by looking at test results, keep a later period aside for a fresh evaluation.</p>
+<h2>Run the optimizer</h2>
+<p>Open <a href="https://portoptim.nmfin.tech/markowitz/running">Running Markowitz</a>. The form starts with the Magnificent Seven stocks from January 1, 2020, a 24-month training length, a 6-month rebalance frequency and risk aversion 10. Select Run optimization, then check the rebalance dates and weights in the report.</p>
+<p>See the <a href="usage.html">usage guide</a> for data sources and saved runs.</p>
+</article></main></body></html>

@@ -11,7 +11,7 @@ final class MarketData {
     private static final CoinbaseHistory COINBASE = new CoinbaseHistory();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
-    static List<NavigableMap<LocalDate, Double>> load(Portfolio.Request run) throws Exception {
+    static List<NavigableMap<LocalDate, Double>> load(Portfolio.Inputs run) throws Exception {
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var tasks = run.symbols().stream().map(symbol -> pool.submit(() -> fetch(run, symbol))).toList();
             var result = new ArrayList<NavigableMap<LocalDate, Double>>();
@@ -27,7 +27,7 @@ final class MarketData {
         }
     }
 
-    private static NavigableMap<LocalDate, Double> fetch(Portfolio.Request run, String symbol) throws Exception {
+    private static NavigableMap<LocalDate, Double> fetch(Portfolio.Inputs run, String symbol) throws Exception {
         try {
             return switch (run.source()) {
                 case "coinbase" -> COINBASE.download(symbol, run.start(), run.end());
@@ -48,7 +48,7 @@ final class MarketData {
         return new JsonParser().parse(response.body());
     }
 
-    private static NavigableMap<LocalDate, Double> yahoo(Portfolio.Request run, String symbol) throws Exception {
+    private static NavigableMap<LocalDate, Double> yahoo(Portfolio.Inputs run, String symbol) throws Exception {
         String path = "/v8/finance/chart/" + symbol + "?interval=1d&period1="
                 + run.start().atStartOfDay().toEpochSecond(ZoneOffset.UTC)
                 + "&period2=" + run.end().plusDays(2).atStartOfDay().toEpochSecond(ZoneOffset.UTC);
@@ -73,7 +73,7 @@ final class MarketData {
         return result;
     }
 
-    private static void add(NavigableMap<LocalDate, Double> result, Portfolio.Request run,
+    private static void add(NavigableMap<LocalDate, Double> result, Portfolio.Inputs run,
                             LocalDate date, JsonElement element) {
         if (date.isBefore(run.start()) || date.isAfter(run.end()) || element.isJsonNull()) return;
         double price = element.getAsDouble();

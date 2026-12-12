@@ -3,7 +3,8 @@ import {SectionCard} from './Card';
 
 /** Colours for assets in the allocation strip and list; distinct from the two report series colours. */
 export const ASSET_COLORS = 8;
-const HELD = 0.0005;
+/** Below this, a weight prints as 0.00% and the asset counts as not held. */
+export const HELD = 0.0005;
 
 interface Props {
   symbols: string[];

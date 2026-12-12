@@ -18,6 +18,12 @@ const families: {id: string; name: string; optimizers: Optimizer[]}[] = [{
     href: '/markowitz/basic',
     tutorial: DOCS_URL + 'markowitz.html',
     tags: ['Mean–variance', 'Stocks, crypto or your own file']
+  }, {
+    name: 'Running Markowitz',
+    description: 'Mean–variance weights refitted on a rolling window at each rebalance date, tested against an equal-weight portfolio.',
+    href: '/markowitz/running',
+    tutorial: DOCS_URL + 'running.html',
+    tags: ['Rolling window', 'Stocks, crypto or your own file']
   }]
 }];
 

@@ -7,14 +7,26 @@ export interface CustomData {
   series?: Record<string, (number | null)[]> | null;
 }
 
-export interface RunRequest {
+/** The price inputs every optimizer takes (Portfolio.Inputs). */
+export interface PriceInputs {
   source: string;
   symbols: string[];
   start: string;
   end: string;
+  data?: CustomData | null;
+}
+
+export interface RunRequest extends PriceInputs {
   risk: number;
   trainingShare: number;
-  data?: CustomData | null;
+}
+
+export interface RunningRequest extends PriceInputs {
+  risk: number;
+  /** How much history each refit uses, counted back from its rebalance date. */
+  trainingMonths: number;
+  /** The time from one refit to the next. */
+  rebalanceMonths: number;
 }
 
 /** A user's price file as the server read it (PriceTable.java). */
@@ -60,6 +72,35 @@ export interface Run {
   curve: CurvePoint[];
   notes: string[];
   /** The detailed analysis, which the server sends with the run so the page need not ask for it separately. */
+  performance?: Analysis | null;
+}
+
+/** The weights fitted at one rebalance, on the returns between windowStart and date (RunningMarkowitz.Rebalance). */
+export interface Rebalance {
+  date: string;
+  windowStart: string;
+  trainingReturns: number;
+  weights: number[];
+}
+
+/** A saved Running Markowitz run (RunningMarkowitz.Report). */
+export interface RunningRun {
+  id: string;
+  created: string;
+  request: RunningRequest;
+  engine: string;
+  methodLabel: string;
+  periodsPerYear: number;
+  testReturns: number;
+  firstDate: string;
+  /** The first rebalance date, where the test period starts. */
+  testStart: string;
+  lastDate: string;
+  rebalances: Rebalance[];
+  optimized: RunStats;
+  equalWeight: RunStats;
+  curve: CurvePoint[];
+  notes: string[];
   performance?: Analysis | null;
 }
 
