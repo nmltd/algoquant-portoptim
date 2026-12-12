@@ -51,7 +51,7 @@ final class RunningMarkowitz {
         int count = history.returns().length;
         var windows = schedule(dates, request.trainingMonths(), request.rebalanceMonths());
         if (windows.isEmpty())
-            throw new IllegalArgumentException("Use a longer history or a shorter training length: the prices end before the first rebalance.");
+            throw new IllegalArgumentException("Use a longer history or a shorter training length: no prices follow the first rebalance.");
         int start = windows.getFirst().to();
         if (count - start < 12)
             throw new IllegalArgumentException("Use a longer history so the test period has at least 12 returns.");

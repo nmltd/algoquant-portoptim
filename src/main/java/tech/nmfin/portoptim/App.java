@@ -205,11 +205,10 @@ public final class App {
                         .map(account -> SpreadsheetWorkbook.statistics(account.measures())).toList();
                 var names = new ArrayList<>(List.of("Markowitz statistics", "Equal-weight statistics", "Test-period data"));
                 var contents = new ArrayList<>(List.of(sheets.get(0), sheets.get(1), data));
-                // Only Running Markowitz has weights that change over the test period.
-                var running = JSON.fromJson(saved, RunningMarkowitz.Report.class);
-                if (running.rebalances() != null) {
+                // Only a Running Markowitz report lists rebalances, with weights that change over the test period.
+                if (JsonParser.parseString(saved).getAsJsonObject().has("rebalances")) {
                     names.add("Running weights");
-                    contents.add(weightsSheet(running));
+                    contents.add(weightsSheet(JSON.fromJson(saved, RunningMarkowitz.Report.class)));
                 }
                 byte[] workbook = SpreadsheetWorkbook.export(names.toArray(String[]::new), contents.toArray(String[]::new));
                 exchange.getResponseHeaders().set("Content-Disposition",

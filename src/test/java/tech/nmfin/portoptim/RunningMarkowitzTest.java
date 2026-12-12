@@ -57,6 +57,10 @@ public final class RunningMarkowitzTest {
         var dates = dates(LocalDate.of(2023, 1, 31), 200, EVERY_DAY);
         var windows = RunningMarkowitz.schedule(dates, 1, 1);
         expect(rebalanceDates(dates, windows).subList(0, 4), "2023-02-28", "2023-03-31", "2023-04-30", "2023-05-31");
+        // From a leap day, a year later is 28 February, and its window reaches back to the first price.
+        var leap = dates(LocalDate.of(2024, 2, 29), 400, EVERY_DAY);
+        var first = RunningMarkowitz.schedule(leap, 12, 12).getFirst();
+        check(leap.get(first.to()).equals(LocalDate.of(2025, 2, 28)) && first.from() == 0, "leap-day start");
     }
 
     private static void leavesOutARebalanceWithNothingLeftToTest() {
@@ -160,15 +164,18 @@ public final class RunningMarkowitzTest {
     }
 
     private static void fitsOnlyOnPricesUpToTheRebalance() throws Exception {
-        // Cutting the history off after the second rebalance must not change the first two sets of weights.
-        var whole = RunningMarkowitz.run(request(24, 6, data(4, LocalDate.of(2019, 1, 1), 1500, WEEKDAYS, 42)));
-        var cut = RunningMarkowitz.run(request(24, 6, data(4, LocalDate.of(2019, 1, 1), 700, WEEKDAYS, 42)));
-        check(cut.rebalances().size() == 2, "two rebalances in the shorter history, got " + cut.rebalances().size());
-        for (int i = 0; i < 2; i++) {
-            check(cut.rebalances().get(i).date().equals(whole.rebalances().get(i).date()), "same rebalance dates");
-            check(Arrays.equals(cut.rebalances().get(i).weights(), whole.rebalances().get(i).weights()),
-                    "weights on " + cut.rebalances().get(i).date() + " do not depend on later prices");
-        }
+        // A fit must not see the return that follows its rebalance. Changing the very next price leaves that
+        // rebalance's weights as they were, and changes the following fit, whose window holds the price.
+        var data = data(4, LocalDate.of(2019, 1, 1), 1500, WEEKDAYS, 42);
+        var before = RunningMarkowitz.run(request(24, 6, data));
+        int next = data.dates().indexOf(LocalDate.parse(before.rebalances().getFirst().date())) + 1;
+        var prices = data.series().get("Asset A");
+        prices.set(next, prices.get(next) * 1.2);
+        var after = RunningMarkowitz.run(request(24, 6, data));
+        check(Arrays.equals(after.rebalances().get(0).weights(), before.rebalances().get(0).weights()),
+                "weights on " + before.rebalances().get(0).date() + " do not depend on the next price");
+        check(!Arrays.equals(after.rebalances().get(1).weights(), before.rebalances().get(1).weights()),
+                "the changed price is inside the next window, so that fit moves");
     }
 
     private static void reproducesBasicMarkowitzWhenThereIsOneRebalance() throws Exception {

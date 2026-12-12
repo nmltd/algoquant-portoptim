@@ -77,7 +77,7 @@ interface Props<R extends SavedRun> {
   model: ReactNode;
   /** Runs the optimizer on the prices the form describes, with the page's own inputs. */
   create: (prices: PriceInputs) => Promise<R>;
-  /** Fetches a saved run. Pass the same function on every render: the page opens a linked run when it changes. */
+  /** Fetches a saved run. */
   open: (id: string) => Promise<R>;
   /** Converts a run into what the shared report renders. */
   view: (run: R) => ReportView;
@@ -116,6 +116,11 @@ export function Workspace<R extends SavedRun>({route, name, tag, summary, tutori
   const [history, setHistory] = useState(() => loadHistory(historyKey));
   const custom = mode !== 'market';
   const dataRange = custom && table ? {min: table.dates[0], max: table.dates.at(-1)} : {min: undefined, max: yesterdayUtc()};
+
+  // The page's way of fetching a saved run, read when one is opened. A page that passes a new function each
+  // time it renders, as an inline one is, then does not make the linked run load again.
+  const fetchSaved = useRef(open);
+  useEffect(() => { fetchSaved.current = open; }, [open]);
 
   const report = run && view(run);
   const showStatus = useCallback((message: string, error = false) => setStatus({message, error}), []);
@@ -158,14 +163,14 @@ export function Workspace<R extends SavedRun>({route, name, tag, summary, tutori
       showStatus('Enter a valid run ID.', true);
       return;
     }
-    exclusive('Retrieving report…', () => open(runId), 'Saved report loaded.');
-  }, [exclusive, showStatus, open]);
+    exclusive('Retrieving report…', () => fetchSaved.current(runId), 'Saved report loaded.');
+  }, [exclusive, showStatus]);
 
   useEffect(() => {
     const linked = new URLSearchParams(window.location.search).get('run');
     if (linked !== null) openRun(linked);
-    restoreTimestamps(historyKey, open).then(items => { if (items) setHistory(items); }, () => {});
-  }, [openRun, historyKey, open]);
+    restoreTimestamps(historyKey, id => fetchSaved.current(id)).then(items => { if (items) setHistory(items); }, () => {});
+  }, [openRun, historyKey]);
 
   const changeMode = (next: Mode) => {
     setMode(next);

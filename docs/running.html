@@ -16,6 +16,7 @@
 <tr><td>Rebalance frequency</td><td>The time from one refit of the weights to the next. 1–60 months. For example, 6 months.</td></tr>
 </tbody></table>
 <p>The assets, the date range and risk aversion work as they do for Basic Markowitz. There is no training percentage: the training length takes its place.</p>
+<p>The price history must be longer than the training length. Yahoo Finance and Coinbase histories are limited to 2,500 days, or to any length that starts on or after January 1, 2020, so a training length of about seven years or more needs prices from your own file.</p>
 <h2>The schedule</h2>
 <ol>
 <li>The first rebalance is one training length after the first price date. That is the first date with a full training window behind it.</li>
