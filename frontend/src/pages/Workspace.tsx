@@ -41,13 +41,21 @@ function SavedRuns({items, onOpen}: {items: HistoryEntry[]; onOpen: (id: string)
   })}</ul>;
 }
 
+/** The shape of a report, shimmering, while a run is computed. */
+function ReportSkeleton() {
+  return <div className="report-skeleton" aria-hidden="true">
+    <div className="skeleton-tiles">{[0, 1, 2, 3, 4].map(i => <span key={i} className="skeleton tile"/>)}</div>
+    <span className="skeleton chart"/>
+  </div>;
+}
+
 function EmptyReport({busy, progress}: {busy: boolean; progress: string}) {
   return <div id="empty" className={'card empty' + (busy ? ' busy' : '')} aria-busy={busy}>
-    <svg viewBox="0 0 680 200" aria-hidden="true">
+    {busy ? <ReportSkeleton/> : <svg viewBox="0 0 680 200" aria-hidden="true">
       <path d="M2 40H678M2 90H678M2 140H678M2 190H678" className="grid-lines"/>
       <path d="M15 164L110 143L172 150L237 102L295 115L359 77L413 89L464 49L526 59L603 26L664 13" className="placeholder-line"/>
       <path d="M15 168L110 156L172 160L237 130L295 137L359 112L413 121L464 91L526 100L603 77L664 62" className="placeholder-benchmark"/>
-    </svg>
+    </svg>}
     <div>
       {busy
         ? <><h2>Optimizing…</h2>

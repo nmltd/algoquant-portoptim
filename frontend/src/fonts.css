@@ -1,0 +1,6 @@
+/* Self-hosted fonts, latin subset (licences in fonts/). Kept out of style.css, which the downloaded report inlines:
+   there the files are absent and the system fonts in the stacks take over. */
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 800;font-display:swap;
+  src:url(./fonts/plus-jakarta-sans-latin.woff2) format("woff2")}
+@font-face{font-family:"Cinzel";font-style:normal;font-weight:700 800;font-display:swap;
+  src:url(./fonts/cinzel-latin.woff2) format("woff2")}
