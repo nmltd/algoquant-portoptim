@@ -24,7 +24,7 @@ public final class App {
     /** Paths of pages rendered by the React app. Keep in step with frontend/src/routes.tsx. */
     private static final String PAGES = "/|/markowitz/(basic|running)/?";
     /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
-    private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css)";
+    private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css|woff2)";
     /** Run inputs can include uploaded prices: up to 8 columns of 50,000 rows. */
     private static final int MAX_RUN_BYTES = 8 * 1024 * 1024;
     private static final RunStore STORE = new RunStore();
@@ -137,7 +137,8 @@ public final class App {
                 } else {
                     // Vite puts a content hash in each asset name, so a name never changes meaning.
                     exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
-                    send(exchange, 200, path.endsWith(".js") ? "text/javascript" : "text/css", content);
+                    String type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".woff2") ? "font/woff2" : "text/css";
+                    send(exchange, 200, type, content);
                 }
             } else if (method.equals("GET") && (path.equals("/favicon.svg") || path.equals("/favicon.ico"))) {
                 // Browsers ask for /favicon.ico on pages that name no icon, such as the docs; both get the SVG.
@@ -398,9 +399,11 @@ public final class App {
     }
 
     private static void send(HttpExchange exchange, int status, String type, byte[] body) throws IOException {
-        exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
+        // Fonts are binary and woff2 is already compressed: no charset, no gzip.
+        boolean font = type.startsWith("font/");
+        exchange.getResponseHeaders().set("Content-Type", font ? type : type + "; charset=utf-8");
         exchange.getResponseHeaders().add("Vary", "Accept-Encoding");
-        if (body.length >= 1024 && !type.equals(SpreadsheetWorkbook.MIME) && acceptsGzip(exchange)) {
+        if (body.length >= 1024 && !font && !type.equals(SpreadsheetWorkbook.MIME) && acceptsGzip(exchange)) {
             body = gzip(body);
             exchange.getResponseHeaders().set("Content-Encoding", "gzip");
         }

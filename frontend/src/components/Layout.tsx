@@ -1,4 +1,5 @@
 import {useEffect, type ReactNode} from 'react';
+import {useTheme} from '../lib/theme';
 import {Icon, type IconName} from './Icon';
 
 export const DOCS_URL = 'https://nmltd.github.io/algoquant-portoptim/';
@@ -9,14 +10,30 @@ interface Props {
   children: ReactNode;
 }
 
+function ThemeToggle() {
+  const {theme, toggle} = useTheme();
+  const next = theme === 'dark' ? 'light' : 'dark';
+  return <button type="button" className="btn icon-btn theme-toggle" onClick={toggle}
+    aria-label={'Switch to ' + next + ' mode'} title={'Switch to ' + next + ' mode'}>
+    <Icon name={theme === 'dark' ? 'sun' : 'moon'}/>
+  </button>;
+}
+
 export function Layout({title, guide, children}: Props) {
   useEffect(() => { document.title = title; }, [title]);
   return <>
     <header className="site-header">
       <div className="header-inner">
-        <a className="brand" href="https://nmfin.tech">NM<span>FINTECH</span></a>
-        <a className="product" href="https://portoptim.nmfin.tech/">PORTFOLIO LAB</a>
-        <a className="guide" href={guide.href}><Icon name="book"/>{guide.label}</a>
+        <a className="brand" href="https://nmfin.tech" aria-label="NM FinTech">
+          <span className="brand-mark" aria-hidden="true">NM</span>
+          <span className="brand-text"><b>NM FINTECH</b><small>Portfolio Lab · Powered by AlgoQuant</small></span>
+        </a>
+        <nav className="header-actions" aria-label="Site">
+          <a className="product" href="https://portoptim.nmfin.tech/">All optimizers</a>
+          {/* Phones hide the text, so the link carries its name in aria-label too. */}
+          <a className="btn guide" href={guide.href} aria-label={guide.label}><Icon name="book"/><span>{guide.label}</span></a>
+          <ThemeToggle/>
+        </nav>
       </div>
     </header>
     <main>{children}</main>

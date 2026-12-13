@@ -1,7 +1,10 @@
 import type {Measure} from '../types';
 
-export const seriesColors = ['#188663', '#cf9647', '#426db4', '#9a5ca8', '#d16b57', '#608864', '#796f4f',
-  '#4e97a2', '#8b5964', '#646aaf', '#9a7b35'];
+/**
+ * Report series colours, as CSS variables so they follow the light or dark theme (see style.css). Charts set them
+ * through React's `style`, which the strict CSP allows, rather than SVG attributes, where `var()` is not reliable.
+ */
+export const seriesColors = ['--s0', '--s1', '--s2', '--s3', '--s4', '--s5'].map(name => 'var(' + name + ')');
 
 const usdFormat = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
 const weightFormat = new Intl.NumberFormat('en', {style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2});

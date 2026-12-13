@@ -79,7 +79,7 @@ function ComparisonChart({spec, names, hidden, live}: {spec: ChartSpec; names: s
             const id = i + '-' + k, end = y(v), up = v >= 0;
             const tip = names[k] + ' · ' + label + ': ' + formatValue(v, unit);
             return <g key={k} className={active && active !== id ? 'column dim' : 'column'}>
-              <path d={columnPath(middle - COLUMN / 2, y(0), end)} fill={seriesColors[k % seriesColors.length]}
+              <path d={columnPath(middle - COLUMN / 2, y(0), end)} style={{fill: seriesColors[k % seriesColors.length]}}
                 className={'bar ' + (up ? 'pos' : 'neg')}/>
               <text x={middle} y={up ? Math.min(end, y(0) - 2) - 6 : Math.max(end, y(0) + 2) + 15} textAnchor="middle"
                 className="bar-number">{formatValue(v, unit)}</text>
@@ -97,7 +97,7 @@ function ComparisonChart({spec, names, hidden, live}: {spec: ChartSpec; names: s
 /** One legend for all four charts. In the live report each entry also shows or hides its series. */
 function Legend({names, hidden, onToggle}: {names: string[]; hidden: ReadonlySet<number>; onToggle?: (k: number) => void}) {
   const key = (k: number) => <svg className="swatch" viewBox="0 0 10 10" aria-hidden="true">
-    <rect width={10} height={10} rx={2} fill={seriesColors[k % seriesColors.length]}/></svg>;
+    <rect width={10} height={10} rx={2} style={{fill: seriesColors[k % seriesColors.length]}}/></svg>;
   return <div className="comparison-legend" role={onToggle ? 'group' : undefined} aria-label={onToggle ? 'Portfolios shown' : undefined}>
     {names.map((name, k) => onToggle
       ? <button key={k} type="button" className="chip" aria-pressed={!hidden.has(k)} onClick={() => onToggle(k)}>{key(k)}{name}</button>

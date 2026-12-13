@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {weight} from '../lib/format';
 import {SectionCard} from './Card';
 
@@ -12,28 +13,43 @@ interface Props {
   notes: string[];
 }
 
-/** Portfolio weights as a 100% strip and a ranked list. */
+/** Portfolio weights as a 100% strip and a ranked list. Hovering either one lights the asset in both. */
 export function Allocation({symbols, weights, notes}: Props) {
+  const [active, setActive] = useState<string | null>(null);
   const rows = symbols.map((symbol, index) => ({symbol, value: weights[index], index}))
     .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
   const held = rows.filter(row => Math.abs(row.value) >= HELD);
   const longOnly = weights.every(w => w > -1e-9);
   const max = Math.max(1e-9, ...weights.map(Math.abs));
+  const long = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
+  const hover = (symbol: string) => ({onPointerEnter: () => setActive(symbol), onPointerLeave: () => setActive(null)});
+  const activeRow = rows.find(row => row.symbol === active);
   let offset = 0;
   return <SectionCard icon="allocation" title="Portfolio weights" id="optimizer-report-section"
     subtitle={held.length + ' of ' + symbols.length + ' assets held · rebalanced to target every period'}>
-    {longOnly && <svg className="allocation-strip" viewBox="0 0 1000 36" preserveAspectRatio="none" role="img"
-      aria-label={'Allocation: ' + held.map(row => row.symbol + ' ' + weight(row.value)).join(', ')}>
-      {held.map(row => {
-        const width = row.value / weights.reduce((sum, w) => sum + Math.max(0, w), 0) * 1000;
-        const rect = <rect key={row.symbol} x={offset} y={0} width={Math.max(0, width - 2)} height={36} className={'swatch-' + (row.index % ASSET_COLORS)}/>;
-        offset += width;
-        return rect;
-      })}
-    </svg>}
+    {longOnly && <>
+      <svg className={'allocation-strip' + (active ? ' has-active' : '')} viewBox="0 0 1000 36" preserveAspectRatio="none"
+        role="img" aria-label={'Allocation: ' + held.map(row => row.symbol + ' ' + weight(row.value)).join(', ')}>
+        {held.map(row => {
+          const width = row.value / long * 1000;
+          const rect = <rect key={row.symbol} x={offset} y={0} width={Math.max(0, width - 2)} height={36} data-symbol={row.symbol}
+            className={'swatch-' + (row.index % ASSET_COLORS) + (active && active !== row.symbol ? ' dim' : '')}
+            {...hover(row.symbol)}/>;
+          offset += width;
+          return rect;
+        })}
+      </svg>
+      <p className="allocation-readout" role="status">
+        {activeRow
+          ? <><span className={'dot swatch-' + (activeRow.index % ASSET_COLORS)} aria-hidden="true"/>
+            <b>{activeRow.symbol}</b><span className="mono">{weight(activeRow.value)}</span></>
+          : <span className="hint">Hover the strip or a row to compare weights.</span>}
+      </p>
+    </>}
     <ol id="weights" className="weights">{rows.map((row, rank) => {
       const out = Math.abs(row.value) < HELD;
-      return <li key={row.symbol} className={'weight' + (out ? ' out' : '')}>
+      return <li key={row.symbol} className={'weight' + (out ? ' out' : '') + (active === row.symbol ? ' active' : '')}
+        {...hover(row.symbol)}>
         <span className="weight-rank">{rank + 1}</span>
         <span className="weight-name"><span className={'dot swatch-' + (row.index % ASSET_COLORS)} aria-hidden="true"/>{row.symbol}</span>
         {out

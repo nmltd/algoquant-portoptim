@@ -31,3 +31,4 @@
 !frontend/src/**/*.ts
 !frontend/src/**/*.tsx
 !frontend/src/**/*.css
+!frontend/src/**/*.woff2

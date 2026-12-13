@@ -22,7 +22,7 @@ function usePhoneWidth() {
   }, []);
   return phone;
 }
-const DRAWDOWN_COLOR = '#c2410c';
+const DRAWDOWN_COLOR = 'var(--drawdown)';
 
 const fieldText = {
   nav: {title: 'Growth of $1', subtitle: 'Value of $1 invested at the start of the test period'},
@@ -80,8 +80,8 @@ export function TimelinePlot({points, names, field, hover = null, geometry: g = 
   return <>
     <defs>
       <linearGradient id={gradient} x1="0" x2="0" y1={field === 'nav' ? '0' : '1'} y2={field === 'nav' ? '1' : '0'}>
-        <stop offset="0%" stopColor={areaColor} stopOpacity=".22"/>
-        <stop offset="100%" stopColor={areaColor} stopOpacity="0"/>
+        <stop offset="0%" style={{stopColor: areaColor}} stopOpacity=".24"/>
+        <stop offset="100%" style={{stopColor: areaColor}} stopOpacity="0"/>
       </linearGradient>
     </defs>
     {ticks.map((tick, i) => <g key={i}>
@@ -94,17 +94,17 @@ export function TimelinePlot({points, names, field, hover = null, geometry: g = 
       textAnchor={tick.index === 0 ? 'start' : tick.index === points.length - 1 ? 'end' : 'middle'}>{tick.label}</text>)}
     <polygon points={area} fill={'url(#' + gradient + ')'} className="chart-area"/>
     {names.map((_, i) => names.length - 1 - i).map(i =>
-      <polyline key={i} points={line(i)} fill="none" stroke={lineColor(field, i)} strokeWidth={i ? 1.8 : 2.4}
+      <polyline key={i} points={line(i)} fill="none" style={{stroke: lineColor(field, i)}} strokeWidth={i ? 1.8 : 2.4}
         strokeDasharray={i ? '6 4' : undefined} strokeLinejoin="round" pathLength={i ? undefined : 1}
         className={i ? 'chart-line peer' : 'chart-line main'}/>)}
     {hovered && <g className="crosshair" aria-hidden="true">
       <line x1={hoverX} x2={hoverX} y1={g.plotTop} y2={g.plotBottom}/>
-      {names.map((_, i) => <circle key={i} cx={hoverX} cy={y(hovered[field][i])} r={5} fill={lineColor(field, i)}/>)}
+      {names.map((_, i) => <circle key={i} cx={hoverX} cy={y(hovered[field][i])} r={5} style={{fill: lineColor(field, i)}}/>)}
       {tip && <g className="chart-tip" transform={'translate(' + tipX + ',' + (g.plotTop + 6) + ')'}>
         <rect width={tipWidth} height={tipHeight} rx={8}/>
         <text x={14} y={24} className="tip-date">{day(hovered.date)}</text>
         {names.map((name, i) => <g key={i} transform={'translate(14,' + (50 + i * 24) + ')'}>
-          <circle cx={5} cy={-5} r={5} fill={lineColor(field, i)}/>
+          <circle cx={5} cy={-5} r={5} style={{fill: lineColor(field, i)}}/>
           <text x={18} y={0}>{name}</text>
           <text x={tipWidth - 28} y={0} textAnchor="end" className="tip-value">{pointValue(field, hovered[field][i])}</text>
         </g>)}
