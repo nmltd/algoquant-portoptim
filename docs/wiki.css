@@ -1,9 +1,19 @@
-body{margin:0;background:#f2f6f8;color:#14283a;font:1rem/1.65 system-ui,sans-serif}
+/* Documentation pages, in NM Group's colours: the logo's blue and yellow on white. */
+body{margin:0;background:#fff;color:#141b33;font:1rem/1.65 system-ui,sans-serif}
+body::before{content:"";display:block;height:10px;background:#3a54a4;border-bottom:3px solid #f4cc56}
 main{max-width:900px;margin:auto;padding:24px}
-nav{display:flex;gap:16px;flex-wrap:wrap;border-bottom:1px solid #c4d6e0;padding-bottom:12px}
-a{color:#006d72;text-underline-offset:3px}
+nav{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;border-bottom:1px solid #c3cbe2;padding-bottom:12px}
+a{color:#3a54a4;text-underline-offset:3px}
 nav a[aria-current]{font-weight:750}
-article{margin-top:22px;padding:clamp(16px,5vw,36px);background:#fff;border:1px solid #d6e2e9;border-radius:12px}
-h1,h2{line-height:1.22}h1{font-size:clamp(2rem,5vw,3rem);margin-top:0}
-pre{overflow:auto;background:#eaf1f4;border-radius:6px;padding:13px}code{font-size:.91em}
-th,td{padding:.55em;border-bottom:1px solid #d6e2e9;text-align:left;vertical-align:top}table{border-collapse:collapse;width:100%}
+/* The way back to the app, which opens these pages in the same tab. */
+nav .back{margin-right:8px;padding:.3em .85em;border:1px solid #bfc9e8;border-radius:8px;background:#edf0fa;font-weight:650;text-decoration:none}
+nav .back:hover{background:#3a54a4;border-color:#3a54a4;color:#fff}
+article{margin-top:22px;padding:clamp(16px,5vw,36px);background:#fff;border:1px solid #c3cbe2;border-radius:12px;box-shadow:0 6px 16px -8px rgb(20 30 70/.14)}
+h1,h2{line-height:1.22}h1{font-size:clamp(2rem,5vw,3rem);margin-top:0;color:#2c4186}
+/* Lists: a little air between items, and nested lists set close under the item they explain. */
+li+li{margin-top:.35em}li>ul,li>ol{margin-top:.35em}
+pre{overflow:auto;background:#f5f7fc;border:1px solid #dce1ef;border-radius:6px;padding:13px}code{font-size:.91em}
+/* Tables: a full grid under a tinted heading row. */
+table{border-collapse:collapse;width:100%}
+th,td{padding:.55em .7em;border:1px solid #c3cbe2;text-align:left;vertical-align:top}
+th{background:#edf0f9}

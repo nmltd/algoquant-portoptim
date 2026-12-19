@@ -3,13 +3,27 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Getting started · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
 <body><main><nav aria-label="Documentation">
+<a class="back" href="https://portoptim.nmfin.tech/">← Back to the optimizers</a>
 <a href="index.html" aria-current="page">Getting started</a>
 <a href="usage.html">Usage</a>
 <a href="markowitz.html">Markowitz</a>
 <a href="running.html">Running Markowitz</a>
+<a href="socp.html">SOCP Markowitz</a>
 <a href="demo.html">Demo</a>
 </nav><article><h1>Getting started</h1>
-<p>Portfolio Optimizer runs the Markowitz optimizer from AlgoQuant 3.3.2. Basic Markowitz fits target weights using the first part of a price history and evaluates the allocation on the remaining observations against an equal-weight benchmark. Running Markowitz refits the weights on a rolling window at each rebalance date.</p>
-<ul><li><a href="demo.html">Run the worked demo</a> with the Magnificent Seven stocks.</li><li><a href="usage.html">Choose data, dates and symbols</a> and retrieve a saved report.</li><li><a href="markowitz.html">Read the Basic Markowitz tutorial</a>.</li><li><a href="running.html">Read the Running Markowitz tutorial</a>.</li></ul>
+<p>Portfolio Optimizer runs the Markowitz optimizer from AlgoQuant 3.3.2. It has three optimizers:</p>
+<ul>
+<li><b>Basic Markowitz</b> fits target weights using the first part of a price history and evaluates the allocation on the remaining observations against an equal-weight benchmark.</li>
+<li><b>Running Markowitz</b> refits the weights on a rolling window at each rebalance date.</li>
+<li><b>SOCP Markowitz</b> fits the weights under constraints you set: position limits, short selling, sector and gross exposure limits, and a market-impact cost.</li>
+</ul>
+<p>Where to go next:</p>
+<ul>
+<li><a href="demo.html">Run the worked demo</a> with the Magnificent Seven stocks.</li>
+<li><a href="usage.html">Choose data, dates and symbols</a> and retrieve a saved report.</li>
+<li><a href="markowitz.html">Read the Basic Markowitz tutorial</a>.</li>
+<li><a href="running.html">Read the Running Markowitz tutorial</a>.</li>
+<li><a href="socp.html">Read the SOCP Markowitz tutorial</a>.</li>
+</ul>
 <p><a href="https://portoptim.nmfin.tech/">Browse portfolio optimizers</a></p>
 </article></main></body></html>

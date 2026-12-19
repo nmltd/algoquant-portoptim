@@ -3,10 +3,12 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Worked demo · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
 <body><main><nav aria-label="Documentation">
+<a class="back" href="https://portoptim.nmfin.tech/">← Back to the optimizers</a>
 <a href="index.html">Getting started</a>
 <a href="usage.html">Usage</a>
 <a href="markowitz.html">Markowitz</a>
 <a href="running.html">Running Markowitz</a>
+<a href="socp.html">SOCP Markowitz</a>
 <a href="demo.html" aria-current="page">Demo</a>
 </nav><article><h1>Worked demo</h1>
 <ol>
@@ -17,6 +19,18 @@
 <li>Rerun at risk aversion 1 and 100, holding symbols, dates, and training percentage fixed. Compare the largest weight, test return, and test volatility for all three runs. Higher risk aversion favors lower variance in training. Test volatility can move differently because the test sample has its own covariance.</li>
 <li>Copy the report URL to reopen that exact run. Download the Excel report to inspect dated values and measures, or save a standalone HTML report.</li>
 </ol>
-<h2>Try another data source</h2><p>Switch to Coinbase for BTC-USD, ETH-USD and SOL-USD. Keep the same requested dates. The actual start can move forward if an asset was listed later. Coinbase includes weekend candles, so the date of the 70% split can differ from the stock run.</p>
+<h2>Try another data source</h2>
+<p>Switch to Coinbase for BTC-USD, ETH-USD and SOL-USD. Keep the same requested dates.</p>
+<ul>
+<li>The actual start can move forward if an asset was listed later.</li>
+<li>Coinbase includes weekend candles, so the date of the 70% split can differ from the stock run.</li>
+</ul>
+<h2>Add constraints</h2>
+<ol>
+<li>Open <a href="https://portoptim.nmfin.tech/markowitz/socp">SOCP Markowitz</a> with the same stocks and dates. The Long only preset reproduces the Basic Markowitz weights.</li>
+<li>Select Diversified to cap each stock at 30%, or 130/30 to allow short positions.</li>
+<li>Compare the weights and the Constraint checks table.</li>
+</ol>
+<p>The <a href="socp.html">SOCP Markowitz tutorial</a> has a worked example.</p>
 <p>See the <a href="markowitz.html">Markowitz tutorial</a> for the objective, covariance calculation, and interpretation of risk aversion.</p>
 </article></main></body></html>
