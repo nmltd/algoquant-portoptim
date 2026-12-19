@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {SectionCard} from '../components/Card';
-import {Icon} from '../components/Icon';
+import {Icon, type IconName} from '../components/Icon';
 import {Layout, PageHeader} from '../components/Layout';
 import {runIdPattern} from '../lib/api';
 import {timestamp} from '../lib/format';
@@ -73,6 +73,8 @@ interface Props<R extends SavedRun> {
   /** The optimizer's name, as in the page title and heading. */
   name: string;
   tag: string;
+  /** The optimizer's icon, the one on its card on the home page. */
+  icon: IconName;
   /** One sentence under the heading. */
   summary: string;
   /** Address of the optimizer's tutorial. */
@@ -83,6 +85,8 @@ interface Props<R extends SavedRun> {
   period?: ReactNode;
   /** The optimizer's own controls in step 3. */
   model: ReactNode;
+  /** A fourth step for an optimizer that takes constraints, drawn for the assets the form names now. */
+  constraints?: (assets: string[]) => ReactNode;
   /** Runs the optimizer on the prices the form describes, with the page's own inputs. */
   create: (prices: PriceInputs) => Promise<R>;
   /** Fetches a saved run. */
@@ -103,8 +107,8 @@ interface Props<R extends SavedRun> {
  * below them, and the report on the right. An optimizer page supplies its inputs, how to run and reopen a run,
  * and how to show its weights.
  */
-export function Workspace<R extends SavedRun>({route, name, tag, summary, tutorial, historyKey, period, model,
-    create, open, view, exportCsv, allocation, pending, progress}: Props<R>) {
+export function Workspace<R extends SavedRun>({route, name, tag, icon, summary, tutorial, historyKey, period, model,
+    constraints, create, open, view, exportCsv, allocation, pending, progress}: Props<R>) {
   const [mode, setMode] = useState<Mode>('market');
   const [form, setForm] = useState(() => ({
     source: 'yahoo', symbols: symbolPresets.yahoo, start: '2020-01-01', end: previousWeekday()
@@ -195,9 +199,12 @@ export function Workspace<R extends SavedRun>({route, name, tag, summary, tutori
     if (next) update({start: next.dates[0], end: next.dates.at(-1)!});
   };
 
+  /** The symbols typed in the Assets box, as they are sent. */
+  const typedSymbols = () => form.symbols.trim().toUpperCase().split(/[,\s]+/).filter(Boolean);
+
   const prices = (data: PriceTable | null): PriceInputs => {
     const dates = {start: form.start, end: form.end};
-    if (!data) return {source: form.source, symbols: form.symbols.trim().toUpperCase().split(/[,\s]+/).filter(Boolean), ...dates};
+    if (!data) return {source: form.source, symbols: typedSymbols(), ...dates};
     const rows = data.dates.flatMap((date, i) => date >= form.start && date <= form.end ? [i] : []);
     const series = Object.fromEntries(selected.map(column => {
       const values = data.columns.find(c => c.name === column)!.values;
@@ -227,10 +234,15 @@ export function Workspace<R extends SavedRun>({route, name, tag, summary, tutori
   const state = busy ? {label: 'Running…', tone: 'busy'} : run ? {label: 'Report saved', tone: 'ok'} : {label: 'Ready', tone: 'idle'};
 
   return <Layout title={name + ' · NM FinTech'} guide={{href: tutorial, label: 'Tutorial'}}>
-    <PageHeader icon="allocation" title={name} tag={tag}
-      before={<Link className="back-link" href="/">← All optimizers</Link>}
+    <nav className="page-nav" aria-label="Back">
+      <Link className="back-link" href="/" title="Back to all optimizers"><Icon name="chevron"/>Back</Link>
+    </nav>
+    <PageHeader icon={icon} title={name} tag={tag}
       aside={<>
-        <a className="btn small" href="https://nm.discourse.group/c/portfolio-optimization/5"><Icon name="info"/>Ask the forum</a>
+        {/* The forum is another site with no way back to a report, so it opens beside the app. */}
+        <a className="btn small" href="https://nm.discourse.group/c/portfolio-optimization/5" target="_blank" rel="noopener noreferrer">
+          <Icon name="info"/>Ask the forum<span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
         <span className={'status-chip ' + state.tone}><span className="status-dot"/>{state.label}</span>
       </>}>
       {summary}
@@ -260,6 +272,10 @@ export function Workspace<R extends SavedRun>({route, name, tag, summary, tutori
               <legend><span className="step-badge">3</span>Model</legend>
               {model}
             </fieldset>
+            {constraints && <fieldset className="step">
+              <legend><span className="step-badge">4</span>Constraints</legend>
+              {constraints(custom ? (table ? selected : []) : [...new Set(typedSymbols())])}
+            </fieldset>}
             <button className="btn primary block" id="run" type="submit" disabled={busy}>
               <Icon name="performance"/>{busy ? 'Running…' : 'Run optimization'}
             </button>

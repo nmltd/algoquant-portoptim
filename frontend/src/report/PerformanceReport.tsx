@@ -94,8 +94,10 @@ function ReportHeading({report, live, actions, status}: {
   return <section className="card report-heading">
     <div className="report-title-row">
       <div className="report-title">
-        <p className="eyebrow">Backtest report</p>
-        <h2 id="report-title">{report.title}</h2>
+        <h2 className="report-kind">Backtest report</h2>
+        {/* The page heading and the facts below already name the optimizer and the assets, so the full title is
+            kept for printed and downloaded copies, which have no page around them. */}
+        <p id="report-title" className={live ? 'pdf-only' : undefined}>{report.title}</p>
         <p id="details" className={report.facts ? 'visually-hidden' : undefined}>{report.description}</p>
       </div>
       {actions}

@@ -142,7 +142,7 @@ describe('Finding the optimizer', () => {
   it('is listed on the home page beside Basic Markowitz', () => {
     render(<Home/>);
     const cards = screen.getAllByRole('listitem').filter(item => item.classList.contains('optimizer'));
-    expect(cards.map(card => card.querySelector('h3')!.textContent)).toEqual(['Basic Markowitz', 'Running Markowitz']);
+    expect(cards.map(card => card.querySelector('h3')!.textContent)).toEqual(['Basic Markowitz', 'Running Markowitz', 'SOCP Markowitz']);
     expect(within(cards[1]).getByRole('link', {name: 'Open optimizer'}).getAttribute('href')).toBe('/markowitz/running');
   });
 });

@@ -55,7 +55,7 @@ function exportCsv(run: Run) {
 export function MarkowitzBasic() {
   const [train, setTrain] = useState('70');
   const [risk, setRisk] = useState('10');
-  return <Workspace route={ROUTE} name="Basic Markowitz" tag="Mean–variance" tutorial={DOCS_URL + 'markowitz.html'}
+  return <Workspace route={ROUTE} name="Basic Markowitz" tag="Mean–variance" icon="frontier" tutorial={DOCS_URL + 'markowitz.html'}
     summary="Fit mean–variance weights on past prices, then test them against an equal-weight portfolio."
     pending="Running Markowitz optimization…" progress="Fitting the weights, then testing them on later prices."
     create={prices => createRun({...prices, risk: Number(risk), trainingShare: Number(train) / 100})}

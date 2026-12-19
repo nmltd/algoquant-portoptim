@@ -32,11 +32,42 @@ const paths = {
   arrowRight: 'M5 12h14 M13 6l6 6-6 6'
 } as const;
 
-export type IconName = keyof typeof paths;
+// One drawing per optimizer, of the idea behind it, in two tones: the picture in the tile's text colour and the part
+// that is the answer in the logo's yellow (see .glyph in style.css). They are drawn on a 32-unit grid.
+const glyphs = {
+  // Basic Markowitz: risk across, return up, the efficient frontier, and the portfolio chosen on it. The lower half of
+  // the curve, which no investor would pick, is dashed.
+  frontier: <>
+    <path className="dim" d="M5 4v23h23"/>
+    <path className="dim" strokeDasharray="2.4 3.2" d="M10 17c0 3.6 5 6.5 15 7.6"/>
+    <path d="M27 6.5C16 7.5 10 12 10 17"/>
+    <circle className="answer" cx="14.4" cy="10.3" r="2.8"/>
+  </>,
+  // Running Markowitz: a price history with the training window that slides along it.
+  rolling: <>
+    <rect className="window" x="11" y="4" width="11" height="18" rx="2.5"/>
+    <path d="M4 20l5-5 4 3 5-8 4 3 6-7"/>
+    <path className="accent" d="M11 27h11m-3-2.6 3 2.6-3 2.6"/>
+  </>,
+  // SOCP Markowitz: the second-order cone its constraints are written in, with one level set drawn across it.
+  cone: <>
+    <path className="dim" d="M10.4 18.6a5.6 2 0 0 0 11.2 0"/>
+    <path d="M5 9.5l11 18.5 11-18.5"/>
+    <ellipse className="window" cx="16" cy="9.5" rx="11" ry="4"/>
+  </>
+} as const;
+
+export type IconName = keyof typeof paths | keyof typeof glyphs;
+
+const svgProps = {
+  'aria-hidden': true, focusable: false, fill: 'none', stroke: 'currentColor', strokeWidth: 2,
+  strokeLinecap: 'round', strokeLinejoin: 'round'
+} as const;
 
 export function Icon({name, className}: {name: IconName; className?: string}) {
-  return <svg className={'icon' + (className ? ' ' + className : '')} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-    fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    <path d={paths[name]}/>
-  </svg>;
+  const extra = className ? ' ' + className : '';
+  if (name in glyphs) {
+    return <svg className={'icon glyph' + extra} viewBox="0 0 32 32" {...svgProps}>{glyphs[name as keyof typeof glyphs]}</svg>;
+  }
+  return <svg className={'icon' + extra} viewBox="0 0 24 24" {...svgProps}><path d={paths[name as keyof typeof paths]}/></svg>;
 }
