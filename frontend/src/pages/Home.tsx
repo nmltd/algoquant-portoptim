@@ -19,20 +19,27 @@ const families: {id: string; name: string; optimizers: Optimizer[]}[] = [{
     href: '/markowitz/basic',
     tutorial: DOCS_URL + 'markowitz.html',
     tags: ['Mean–variance', 'Stocks, crypto or your own file'],
-    icon: 'allocation'
+    icon: 'frontier'
   }, {
     name: 'Running Markowitz',
     description: 'Mean–variance weights refitted on a rolling window at each rebalance date, tested against an equal-weight portfolio.',
     href: '/markowitz/running',
     tutorial: DOCS_URL + 'running.html',
     tags: ['Rolling window', 'Stocks, crypto or your own file'],
-    icon: 'clock'
+    icon: 'rolling'
+  }, {
+    name: 'SOCP Markowitz',
+    description: 'Mean–variance weights under your own position, sector and exposure limits, tested against an equal-weight portfolio.',
+    href: '/markowitz/socp',
+    tutorial: DOCS_URL + 'socp.html',
+    tags: ['Constraints', 'Stocks, crypto or your own file'],
+    icon: 'cone'
   }]
 }];
 
 const steps: {icon: IconName; title: string; text: string}[] = [
   {icon: 'database', title: 'Choose data', text: 'Yahoo Finance, Coinbase, or your own CSV or Excel file.'},
-  {icon: 'sliders', title: 'Fit weights', text: 'The optimizer learns an allocation from the earlier prices.'},
+  {icon: 'allocation', title: 'Fit weights', text: 'The optimizer learns an allocation from the earlier prices.'},
   {icon: 'performance', title: 'Test out of sample', text: 'Weights are tested on later prices against equal weight.'}
 ];
 

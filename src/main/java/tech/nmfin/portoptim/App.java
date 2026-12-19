@@ -22,7 +22,7 @@ public final class App {
             "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"
             + ("1".equals(System.getenv("PORTOPTIM_EMBED_PREVIEW")) ? "" : "; frame-ancestors 'none'");
     /** Paths of pages rendered by the React app. Keep in step with frontend/src/routes.tsx. */
-    private static final String PAGES = "/|/markowitz/(basic|running)/?";
+    private static final String PAGES = "/|/markowitz/(basic|running|socp)/?";
     /** Built frontend files: dot-separated names without slashes, so a path cannot leave the assets folder. */
     private static final String ASSETS = "/assets/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(js|css|woff2)";
     /** Run inputs can include uploaded prices: up to 8 columns of 50,000 rows. */
@@ -118,6 +118,8 @@ public final class App {
                 create(exchange, inputs -> Portfolio.run(JSON.fromJson(inputs, Portfolio.Request.class)));
             } else if (method.equals("POST") && path.equals("/api/runs/running")) {
                 create(exchange, inputs -> RunningMarkowitz.run(JSON.fromJson(inputs, RunningMarkowitz.Request.class)));
+            } else if (method.equals("POST") && path.equals("/api/runs/socp")) {
+                create(exchange, inputs -> SocpMarkowitz.run(JSON.fromJson(inputs, SocpMarkowitz.Request.class)));
             } else if (method.equals("POST") && path.equals("/api/data")) {
                 data(exchange);
             } else if (method.equals("GET") && path.matches("/api/runs/[0-9a-f-]{36}/performance(\\.xlsx)?")) {
@@ -149,7 +151,7 @@ public final class App {
                 exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
                 exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
                 send(exchange, 200, path.endsWith(".csv") ? "text/csv" : SpreadsheetWorkbook.MIME, webResource(path));
-            } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|running|demo|deployment)\\.html|/docs/wiki\\.css")) {
+            } else if (method.equals("GET") && path.matches("/docs/(index|usage|markowitz|running|socp|demo|deployment)\\.html|/docs/wiki\\.css")) {
                 String type = path.endsWith(".css") ? "text/css" : "text/html";
                 try (var resource = App.class.getResourceAsStream(path)) {
                     send(exchange, 200, type, Objects.requireNonNull(resource).readAllBytes());
@@ -207,9 +209,18 @@ public final class App {
                 var names = new ArrayList<>(List.of("Markowitz statistics", "Equal-weight statistics", "Test-period data"));
                 var contents = new ArrayList<>(List.of(sheets.get(0), sheets.get(1), data));
                 // Only a Running Markowitz report lists rebalances, with weights that change over the test period.
-                if (JsonParser.parseString(saved).getAsJsonObject().has("rebalances")) {
+                var fields = JsonParser.parseString(saved).getAsJsonObject();
+                if (fields.has("rebalances")) {
                     names.add("Running weights");
                     contents.add(weightsSheet(JSON.fromJson(saved, RunningMarkowitz.Report.class)));
+                }
+                // Only an SOCP Markowitz report checks its weights against constraints.
+                if (fields.has("checks")) {
+                    var socp = JSON.fromJson(saved, SocpMarkowitz.Report.class);
+                    names.add("Weights and limits");
+                    contents.add(limitsSheet(socp));
+                    names.add("Constraint checks");
+                    contents.add(checksSheet(socp));
                 }
                 byte[] workbook = SpreadsheetWorkbook.export(names.toArray(String[]::new), contents.toArray(String[]::new));
                 exchange.getResponseHeaders().set("Content-Disposition",
@@ -245,6 +256,43 @@ public final class App {
             sheet.append("</row>");
         }
         return SpreadsheetWorkbook.finish(sheet, SpreadsheetWorkbook.column(headers.size() - 1), row);
+    }
+
+    /** One row per asset of an SOCP Markowitz report: its weight, its limits and Basic Markowitz's weight beside it. */
+    private static String limitsSheet(SocpMarkowitz.Report report) {
+        var rows = new ArrayList<List<Object>>();
+        for (int i = 0; i < report.weights().length; i++) {
+            var position = report.positions().get(i);
+            // List.of refuses nulls, and an asset may have no sector, no maximum and no comparison weight.
+            rows.add(Arrays.asList(report.request().symbols().get(i), position.sector(), report.weights()[i], position.min(),
+                    position.max(), positionWords(position), report.markowitz() == null ? null : report.markowitz()[i]));
+        }
+        return SpreadsheetWorkbook.table(new String[]{"Asset", "Sector", "Weight", "Minimum weight", "Maximum weight",
+                "Position", "Basic Markowitz weight"}, rows);
+    }
+
+    /** Where a weight sits against its limits, in the words of the report page. */
+    private static String positionWords(SocpMarkowitz.Position position) {
+        return switch (position.status()) {
+            case "excluded" -> "Excluded";
+            case "atMax" -> "At maximum";
+            case "atMin" -> position.min() == 0 ? "Not held" : "At minimum";
+            default -> "Inside its limits";
+        };
+    }
+
+    /** One row per portfolio-wide constraint of an SOCP Markowitz report: the limit and the value the weights give. */
+    private static String checksSheet(SocpMarkowitz.Report report) {
+        var rows = new ArrayList<List<Object>>();
+        for (var check : report.checks())
+            rows.add(Arrays.asList(switch (check.kind()) {
+                case "budget" -> "Budget: sum of weights";
+                case "gross" -> "Gross exposure: long plus short";
+                case "sectorNeutral" -> "Net weight of sector";
+                default -> "Exposure of sector";
+            }, check.name(), check.relation(), check.limit(), check.value(), check.limit() == null ? "No limit set"
+                    : check.relation().equals("=") ? "Met" : check.binding() ? "On the limit" : "Within limit"));
+        return SpreadsheetWorkbook.table(new String[]{"Constraint", "Sector", "Relation", "Limit", "Portfolio", "Status"}, rows);
     }
 
     /** The analysis of a run's test period against equal weight, kept for the next request for the same run. */

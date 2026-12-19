@@ -47,6 +47,9 @@ describe('Basic Markowitz page', () => {
     expect(document.getElementById('empty')).toBeNull();
     expect(screen.getByText('Report saved')).toBeTruthy();
     expect(byId('report-title').textContent).toBe('Basic Markowitz · AAPL, MSFT');
+    // The page already names the optimizer and the assets, so the title is kept for printed copies only.
+    expect(byId('report-title').className).toBe('pdf-only');
+    expect(screen.getByRole('heading', {name: 'Backtest report'})).toBeTruthy();
     expect(byId('details').textContent).toContain('tested on the next 29 returns to 31 Jan 2024');
     expect(within(byId('weights')).getByText('60.00%')).toBeTruthy();
     expect(window.location.search).toBe('?run=' + RUN_ID);
@@ -357,6 +360,8 @@ describe('HTML report export', () => {
   it('writes a self-contained report without controls', () => {
     const doc = parse(renderStaticHtml(view.title, <StaticReport report={view} analysis={analysis()}><p id="extra">Weights</p></StaticReport>));
     expect(doc.title).toBe(view.title);
+    expect(doc.querySelector('#report-title')!.textContent).toBe(view.title);
+    expect(doc.querySelector('#report-title')!.classList.contains('pdf-only')).toBe(false);
     expect(doc.querySelector('style')!.textContent).toContain('#export-drawdown');
     expect(doc.querySelector('#result #extra')).not.toBeNull();
     expect(doc.querySelectorAll('button, input, .measure-tools, .comparison-hover, [tabindex], [role=tablist]')).toHaveLength(0);

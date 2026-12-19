@@ -60,7 +60,7 @@ async function runAndCheck(name, page, shot, untick = []) {
     await page.screenshot({path: path.join(shots, shot + '-2-failed.png')});
     return record(name, false, file + ' (' + size + ') | status: ' + message);
   }
-  const title = (await page.locator('#report-title').innerText()).trim().replace(/\s+/g, ' ');
+  const title = (await page.locator('#report-title').textContent()).trim().replace(/\s+/g, ' ');
   const data = (await page.locator('.facts > div').first().innerText()).replace(/\s+/g, ' ').trim();
   const weights = await page.locator('#weights li').allInnerTexts();
   const total = weights.reduce((sum, row) => sum + parseFloat(row.match(/(-?[\d.]+)%/)?.[1] ?? '0'), 0);
@@ -72,7 +72,7 @@ async function runAndCheck(name, page, shot, untick = []) {
   const again = await context.newPage();
   await again.goto(page.url());
   await again.getByText('Saved report loaded.').waitFor({timeout: 60000});
-  const reopened = (await again.locator('#report-title').innerText()).trim().replace(/\s+/g, ' ') === title;
+  const reopened = (await again.locator('#report-title').textContent()).trim().replace(/\s+/g, ' ') === title;
   await again.close();
   const ok = data.includes('Your file') && weights.length === chosen && Math.abs(total - 100) < .2 && analysis === ''
     && /All measures \(\d{3}\)/.test(measures) && !/NaN|Infinity|e\+/.test(tiles) && Math.abs(parseFloat(tiles)) < 1000

@@ -104,6 +104,81 @@ export interface RunningRun {
   performance?: Analysis | null;
 }
 
+/** One asset's own limits, as fractions of capital. A missing limit takes the default for every asset (SocpMarkowitz.Asset). */
+export interface AssetLimit {
+  min?: number | null;
+  max?: number | null;
+  excluded?: boolean;
+  sector?: string | null;
+}
+
+/** A group of assets with a cap on its gross exposure and, if neutral, weights that sum to zero (SocpMarkowitz.Sector). */
+export interface SectorLimit {
+  name: string;
+  maxExposure?: number | null;
+  neutral: boolean;
+}
+
+export type Budget = 'invested' | 'selfFinancing';
+
+/** The constraints of an SOCP Markowitz run, as fractions of capital (SocpMarkowitz.Constraints). */
+export interface SocpConstraints {
+  /** Fully invested: the weights sum to 1. Self-financing: they sum to 0. */
+  budget: Budget;
+  /** The lowest weight of any asset: 0 for long only, negative to allow short positions. */
+  minWeight: number;
+  maxWeight: number | null;
+  /** A cap on the sum of absolute weights. */
+  grossExposure: number | null;
+  /** The market-impact coefficient, 0 for none. */
+  impact: number;
+  assets: Record<string, AssetLimit>;
+  sectors: SectorLimit[];
+}
+
+export interface SocpRequest extends PriceInputs {
+  risk: number;
+  trainingShare: number;
+  constraints: SocpConstraints;
+}
+
+/** An asset's limits as the solver was given them, and where its weight sits (SocpMarkowitz.Position). */
+export interface SocpPosition {
+  min: number;
+  max: number | null;
+  sector: string | null;
+  status: 'atMin' | 'atMax' | 'excluded' | 'inside';
+}
+
+/** One portfolio-wide constraint beside the fitted portfolio (SocpMarkowitz.Check). */
+export interface SocpCheck {
+  kind: 'budget' | 'gross' | 'sectorExposure' | 'sectorNeutral';
+  /** The sector's name, for a sector's check. */
+  name: string | null;
+  relation: string;
+  /** Null where no limit was set and the value is shown for reference. */
+  limit: number | null;
+  value: number;
+  binding: boolean;
+}
+
+/** Annualized mean return and volatility of a set of weights over the fit window (SocpMarkowitz.Fit). */
+export interface SocpFit {
+  expectedReturn: number;
+  volatility: number;
+}
+
+/** A saved SOCP Markowitz run (SocpMarkowitz.Report). */
+export interface SocpRun extends Omit<Run, 'request'> {
+  request: SocpRequest;
+  positions: SocpPosition[];
+  checks: SocpCheck[];
+  fit: SocpFit;
+  /** Basic Markowitz's weights on the same fit window, or null if that solver failed. */
+  markowitz: number[] | null;
+  markowitzFit: SocpFit | null;
+}
+
 /** One AlgoQuant performance measure (AllPerformanceMeasures.Metric). */
 export interface Measure {
   group: string;

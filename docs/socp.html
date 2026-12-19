@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOCP Markowitz tutorial · Portfolio Optimizer</title><link rel="stylesheet" href="wiki.css"></head>
+<body><main><nav aria-label="Documentation">
+<a class="back" href="https://portoptim.nmfin.tech/">← Back to the optimizers</a>
+<a href="index.html">Getting started</a>
+<a href="usage.html">Usage</a>
+<a href="markowitz.html">Markowitz</a>
+<a href="running.html">Running Markowitz</a>
+<a href="socp.html" aria-current="page">SOCP Markowitz</a>
+<a href="demo.html">Demo</a>
+</nav><article><h1>SOCP Markowitz tutorial</h1>
+<p>SOCP Markowitz is <a href="markowitz.html">Basic Markowitz</a> with constraints you set yourself. Basic Markowitz always solves one problem: a fully invested, long-only portfolio. SOCP Markowitz lets you:</p>
+<ul>
+<li>cap each position;</li>
+<li>allow short selling;</li>
+<li>limit a sector;</li>
+<li>limit long and short positions together;</li>
+<li>leave an asset out;</li>
+<li>charge a cost for large positions.</li>
+</ul>
+<p>It fits one set of weights on the first part of the price history and tests it on the rest, exactly as Basic Markowitz does, so the two reports can be compared line by line.</p>
+<p>SOCP stands for second-order cone program, the kind of optimization problem these constraints lead to. AlgoQuant 3.3.2 builds and solves it.</p>
+<p>You do not need to know the mathematics to use the page: <a href="#how">How it is solved</a> is there for readers who want it.</p>
+<!-- MathML equations are rendered from the embedded LaTeX annotations. -->
+<h2>The problem</h2>
+<p>The optimizer solves</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mi mathvariant="bold">w</mi></munder><mspace width="1em"/></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><msup><mi mathvariant="bold">w</mi><mi mathvariant="sans-serif">T</mi></msup><mi mathvariant="bold-italic">μ</mi><mo>−</mo><mi>λ</mi><mtext> </mtext><msup><mi mathvariant="bold">w</mi><mi mathvariant="sans-serif">T</mi></msup><mi mathvariant="normal">Σ</mi><mi mathvariant="bold">w</mi><mo>−</mo><mi>c</mi><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><msup><mi mathvariant="normal">∣</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mtext>subject to</mtext><mspace width="1em"/></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mtext>the constraints set in the form.</mtext></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}\max_{\mathbf{w}}\quad &amp;\mathbf{w}^{\mathsf T}\boldsymbol{\mu}-\lambda\,\mathbf{w}^{\mathsf T}\Sigma\mathbf{w}-c\sum_{i=1}^{N}|w_i|^{3/2}\\ \text{subject to}\quad &amp;\text{the constraints set in the form.}\end{aligned}</annotation></semantics></math>
+<p>where</p>
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">w_i</annotation></semantics></math> is the fraction of capital in asset <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math>, negative for a short position;</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>μ</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mu_i</annotation></semantics></math> is the mean return of each asset and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Σ</mi></mrow><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> the covariance matrix, both estimated from the training returns in the same way as for Basic Markowitz;</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math> is the risk aversion;</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math> is the market-impact coefficient, which is zero unless you set it.</li>
+</ul>
+<p>The first two terms are Basic Markowitz's objective. The third is the market-impact cost.</p>
+<h2>The constraints</h2>
+<p>Step 4 of the form, Constraints, holds all of them. Every limit is a percentage of capital. A short position is a negative weight.</p>
+<table><thead><tr><th>In the form</th><th>Meaning</th><th>In symbols</th></tr></thead><tbody>
+<tr><td>Budget: Fully invested</td><td>The weights add up to 100%. All the capital is in the assets.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\sum_i w_i=1</annotation></semantics></math></td></tr>
+<tr><td>Budget: Self-financing</td><td>The weights add up to 0%. The short positions pay for the long ones.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\sum_i w_i=0</annotation></semantics></math></td></tr>
+<tr><td>Min weight</td><td>The lowest weight of any asset. 0 is long only. −30 lets each asset be sold short up to 30% of capital.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>i</mi></msub><mo>≥</mo><msub><mi>l</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">w_i\ge l_i</annotation></semantics></math></td></tr>
+<tr><td>Max weight</td><td>The highest weight of any asset. Empty means no limit.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>i</mi></msub><mo>≤</mo><msub><mi>u</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">w_i\le u_i</annotation></semantics></math></td></tr>
+<tr><td>Gross exposure</td><td>A limit on long and short positions together. A portfolio that is 130% long and 30% short has a gross exposure of 160%. Empty means no limit.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi><mo>≤</mo><mi>G</mi></mrow><annotation encoding="application/x-tex">\sum_i |w_i|\le G</annotation></semantics></math></td></tr>
+<tr><td>Market impact</td><td>A cost of holding large positions, in basis points. See <a href="#impact">Market impact</a>.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><msub><mo>∑</mo><mi>i</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><msup><mi mathvariant="normal">∣</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">c\sum_i |w_i|^{3/2}</annotation></semantics></math> in the objective</td></tr>
+<tr><td>Skip (per asset)</td><td>Hold none of this asset. This is a black list.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_i=0</annotation></semantics></math></td></tr>
+<tr><td>Sector: Max exposure</td><td>A limit on the long and short positions of the sector's assets together.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>S</mi></mrow></msub><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi><mo>≤</mo><msub><mi>u</mi><mi>S</mi></msub></mrow><annotation encoding="application/x-tex">\sum_{i\in S}|w_i|\le u_S</annotation></semantics></math></td></tr>
+<tr><td>Sector: Neutral</td><td>The sector's long positions equal its short positions.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>S</mi></mrow></msub><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\sum_{i\in S}w_i=0</annotation></semantics></math></td></tr>
+</tbody></table>
+<p>No weight may be beyond ±1,000%, and market impact is at most 10,000 basis points.</p>
+<p>The assets, the date range, the training share and risk aversion work as they do for Basic Markowitz.</p>
+<h2>Start from a preset</h2>
+<p>Four buttons fill in the budget, the minimum and maximum weight and the gross exposure limit. They leave per-asset limits, sectors and market impact as they are.</p>
+<p>Change any box afterwards: the button stays highlighted only while the form matches it.</p>
+<table><thead><tr><th>Preset</th><th>What it sets</th><th>Use it for</th></tr></thead><tbody>
+<tr><td>Long only</td><td>Fully invested, minimum 0%, no other limit.</td><td>The Basic Markowitz problem. The form starts here.</td></tr>
+<tr><td>Diversified</td><td>Long only with a maximum weight of twice an equal share, rounded up to 5%: 30% each for seven assets.</td><td>Stopping one or two assets from taking most of the portfolio.</td></tr>
+<tr><td>130/30</td><td>Fully invested, minimum −30% per asset, gross exposure up to 160%.</td><td>A long portfolio that may sell short up to 30% of capital and invest the proceeds.</td></tr>
+<tr><td>Market neutral</td><td>Self-financing, each weight from −50% to 50%, gross exposure up to 100%.</td><td>A long–short portfolio with no net position in the market.</td></tr>
+</tbody></table>
+<h2>Per-asset limits and sectors</h2>
+<p>Open Per-asset limits and sectors for one row per asset. The badge on its heading counts the assets that have a setting of their own.</p>
+<ul>
+<li><b>Min % and Max %</b> replace the portfolio-wide minimum and maximum for that asset. An empty box uses the portfolio-wide value, shown in grey.</li>
+<li><b>Sector</b> puts the asset in a group. Choose New sector to create one, then give it a name. Assets with the same sector share its limits.</li>
+<li><b>Skip</b> leaves the asset out of the portfolio. Its prices are still loaded and the equal-weight benchmark still holds it.</li>
+</ul>
+<p>Each sector in use appears under the table with its members, a Max exposure box and a Neutral box. A sector can have either, both or neither.</p>
+<ul>
+<li><b>Exposure</b> counts short positions as positive, so a sector that is 20% long and 10% short has an exposure of 30% and a net weight of 10%.</li>
+<li><b>A neutral sector</b> needs at least two assets that are not skipped, and its assets must be allowed to go short.</li>
+</ul>
+<h2 id="impact">Market impact</h2>
+<p>Large trades move the price against the trader. The reference model charges a cost that grows with the size of the trade to the power 1.5, so doubling a position costs about 2.8 times as much.</p>
+<p>The portfolio here starts from cash, so the trade in each asset is its weight, and the cost is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mtext> </mtext><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><msup><mi mathvariant="normal">∣</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">c\,|w_i|^{3/2}</annotation></semantics></math> for each asset.</p>
+<p>Enter <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math> in basis points: 25 means that a position of 100% of capital costs 0.25% a period, and a position of 25% costs one eighth of that.</p>
+<ul>
+<li>The cost is measured against the mean return of one period, which for daily stock prices is a few basis points, so small values already matter.</li>
+<li>Its effect is to spread the portfolio over more assets.</li>
+<li>The cost shapes the fitted weights only. The test period does not charge it.</li>
+</ul>
+<h2>Constraints that cannot be met</h2>
+<p>Some combinations leave no portfolio at all. The form shows a message under the constraints as soon as it sees one, and the server checks again before solving. Each message names the limit to change.</p>
+<p>The usual cases are:</p>
+<ul>
+<li><b>Maximum weights too low to hold the whole portfolio.</b> Seven assets at a maximum of 10% reach 70% at most, so the portfolio cannot be fully invested. Raise a maximum or skip fewer assets.</li>
+<li><b>A self-financing portfolio with a minimum weight of 0.</b> It needs short positions, so set a negative minimum.</li>
+<li><b>A fully invested portfolio with a gross exposure limit under 100%.</b></li>
+<li><b>Minimum weights that add up to more than the budget</b>, or to more than a sector's exposure limit.</li>
+<li><b>A neutral sector whose assets are long only.</b></li>
+</ul>
+<p>If the constraints can be met in principle but the solver still returns nothing usable, the page says that AlgoQuant found no portfolio that meets every constraint. Loosen a limit and run again.</p>
+<h2>Read the report</h2>
+<p>The Allocation tab has three tables.</p>
+<ul>
+<li><b>Portfolio weights</b> lists the assets from the largest position to the smallest, with each asset's sector, its weight, its limits and Basic Markowitz's weight for the same training window.
+<ul>
+<li>A tag marks an asset that is at its maximum, at its minimum, not held, or excluded.</li>
+<li>Short positions have a red bar.</li>
+</ul></li>
+<li><b>Constraint checks</b> lists every portfolio-wide constraint beside the value the weights give it: the sum of the weights, the gross exposure, and each sector's exposure and net weight.
+<ul>
+<li><b>On the limit</b> means the constraint is holding the portfolio back.</li>
+<li><b>Within limit</b> shows how much room is left. A constraint with room to spare did not change the answer.</li>
+<li>An exposure within 0.5% of its limit is reported as on the limit, because the solver stops slightly short of an exposure limit that binds. See <a href="#accuracy">Accuracy</a>.</li>
+</ul></li>
+<li><b>Fit window</b> gives the annualized mean return and volatility of the weights over the training window, beside Basic Markowitz's. These describe the prices the optimizer was fitted on. They are not a forecast.</li>
+</ul>
+<p>Performance, Risk and return and All measures are the same as for Basic Markowitz and use the same code. See <a href="markowitz.html">Test-period evaluation and Performance analysis</a> in the Basic Markowitz tutorial.</p>
+<p>The benchmark is an equal-weight portfolio of all the assets on the same dates.</p>
+<p>Export CSV and the Excel report contain the same three tables. In Excel they are the Weights and limits and Constraint checks sheets.</p>
+<h3>Short positions in the test</h3>
+<p>The portfolio is reset to its target weights at each observation, as in Basic Markowitz.</p>
+<ul>
+<li>A short position earns the opposite of the asset's return.</li>
+<li>Borrow costs, margin, commissions and taxes are excluded, so a portfolio with large short positions looks better here than it would in trading.</li>
+<li>A self-financing portfolio's test value is one unit of capital plus the profit of its long and short positions, with no interest earned on the capital.</li>
+</ul>
+<h2>A worked example</h2>
+<p>Open <a href="https://portoptim.nmfin.tech/markowitz/socp">SOCP Markowitz</a>. Keep the values the form starts with and change only the end date:</p>
+<ul>
+<li><b>Assets:</b> the Magnificent Seven stocks from Yahoo Finance.</li>
+<li><b>Start date:</b> January 1, 2020.</li>
+<li><b>End date:</b> November 30, 2026. This is the one to set.</li>
+<li><b>Risk aversion:</b> 10.</li>
+<li><b>Training share:</b> 70%.</li>
+</ul>
+<p>The weights are then fitted on 2 January 2020 to 30 October 2024 and tested to 30 November 2026.</p>
+<ol>
+<li><b>Long only.</b> Select Run optimization with the Long only preset. The weights equal Basic Markowitz's: AAPL 33.91%, MSFT 32.49%, GOOGL 23.81%, AMZN 8.83% and TSLA 0.96%, with NVDA and META not held. The test-period return is 48.95% against 46.58% for equal weight.</li>
+<li><b>Diversified.</b> Select Diversified and run again. AAPL and MSFT are now at their 30.00% maximum, and the weight they gave up went to GOOGL (27.66%), AMZN (10.82%) and TSLA (1.52%). The Position column marks the two capped assets.</li>
+<li><b>130/30.</b> Select 130/30. The optimizer sells short the two assets Basic Markowitz left out, NVDA at −1.24% and META at −4.25%, and adds the proceeds to the others. Gross exposure is 110.97%, well inside the 160% limit, so the Constraint checks table shows it within limit: the risk term, not the limit, is what keeps the short positions small.</li>
+<li><b>Market neutral.</b> Select Market neutral. The weights add up to 0%: NVDA, TSLA and META are held long and the other four short, with a gross exposure of 43.21%. Fit-window volatility falls from about 28% a year to about 7%, because most of the market's movement cancels out.</li>
+<li><b>Market impact.</b> Go back to Long only and set Market impact to 25. The portfolio spreads to all seven assets, from AAPL at 26.21% down to TSLA at 4.10%.</li>
+<li><b>A sector limit.</b> Open Per-asset limits and sectors, put AAPL and NVDA in a new sector with a Max exposure of 20, set Market impact back to 0 and run. AAPL falls from 33.91% to about 19.95%, MSFT takes most of the difference, and the sector's row in Constraint checks shows it on the limit.</li>
+</ol>
+<p>Yahoo Finance revises its histories, so your numbers can differ in the last digit.</p>
+<h2>Choose the constraints</h2>
+<p>A constraint that the optimizer would have met anyway changes nothing. One that binds moves the portfolio away from the best fit to the training prices.</p>
+<ul>
+<li><b>Caps.</b> Moving away from the best fit is often the point: mean–variance weights follow the estimates closely, and the estimates are noisy, so a cap on each position or sector usually gives a steadier portfolio out of sample.</li>
+<li><b>Short positions.</b> Allowing them does the opposite. It gives the optimizer more ways to follow the estimates, and the extra positions are the ones it is least sure about.</li>
+</ul>
+<p>If you choose the constraints by looking at test results, keep a later period aside for a fresh evaluation.</p>
+<h2 id="how">How it is solved</h2>
+<p>A second-order cone program minimizes a linear function subject to linear constraints and constraints of the form <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">∥</mo><mi>A</mi><mi mathvariant="bold">x</mi><mo>+</mo><mi mathvariant="bold">b</mi><msub><mo stretchy="false">∥</mo><mn>2</mn></msub><mo>≤</mo><msup><mi mathvariant="bold">c</mi><mi mathvariant="sans-serif">T</mi></msup><mi mathvariant="bold">x</mi><mo>+</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">\lVert A\mathbf{x}+\mathbf{b}\rVert_2\le \mathbf{c}^{\mathsf T}\mathbf{x}+d</annotation></semantics></math>. Each part of the portfolio problem can be written that way.</p>
+<ul>
+<li><b>Risk.</b> The term <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi mathvariant="bold">w</mi><mi mathvariant="sans-serif">T</mi></msup><mi mathvariant="normal">Σ</mi><mi mathvariant="bold">w</mi></mrow><annotation encoding="application/x-tex">\mathbf{w}^{\mathsf T}\Sigma\mathbf{w}</annotation></semantics></math> is replaced by a new variable <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math> with the constraint <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">∥</mo><msup><mi mathvariant="normal">Σ</mi><mrow><mn>1</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup><mi mathvariant="bold">w</mi><msubsup><mo stretchy="false">∥</mo><mn>2</mn><mn>2</mn></msubsup><mo>≤</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">\lVert\Sigma^{1/2}\mathbf{w}\rVert_2^2\le t</annotation></semantics></math>.</li>
+<li><b>Absolute values.</b> A new variable <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\bar w_i</annotation></semantics></math> with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi><mo>≤</mo><msub><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">|w_i|\le\bar w_i</annotation></semantics></math> stands for the size of each position. An exposure limit is then the linear constraint <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>S</mi></mrow></msub><msub><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi></msub><mo>≤</mo><msub><mi>u</mi><mi>S</mi></msub></mrow><annotation encoding="application/x-tex">\sum_{i\in S}\bar w_i\le u_S</annotation></semantics></math>.</li>
+<li><b>Market impact.</b> The term <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∣</mi><msub><mi>w</mi><mi>i</mi></msub><msup><mi mathvariant="normal">∣</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">|w_i|^{3/2}</annotation></semantics></math> is replaced by a variable <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>β</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\beta_i</annotation></semantics></math> with <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msubsup><mo>≤</mo><msub><mi>β</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\bar w_i^{3/2}\le\beta_i</annotation></semantics></math>, which holds exactly when some <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">s_i</annotation></semantics></math> satisfies <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi><mn>2</mn></msubsup><mo>≤</mo><msub><mi>s</mi><mi>i</mi></msub><msub><mi>β</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\bar w_i^2\le s_i\beta_i</annotation></semantics></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>s</mi><mi>i</mi><mn>2</mn></msubsup><mo>≤</mo><msub><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">s_i^2\le\bar w_i</annotation></semantics></math>. Both are cone constraints.</li>
+</ul>
+<p>The budget, the minimum and maximum weights, the black list and sector neutrality are linear already. AlgoQuant provides each piece as a class and solves the assembled problem with a primal–dual interior-point method.</p>
+<table><thead><tr><th>Constraint</th><th>AlgoQuant class</th></tr></thead><tbody>
+<tr><td>Fully invested</td><td><code>SOCPLinearUnity</code></td></tr>
+<tr><td>Self-financing</td><td><code>SOCPLinearSelfFinancing</code></td></tr>
+<tr><td>Minimum weight</td><td><code>SOCPLinearLowerLimit</code></td></tr>
+<tr><td>Maximum weight</td><td><code>SOCPLinearUpperLimit</code></td></tr>
+<tr><td>Skip</td><td><code>SOCPLinearBlackList</code></td></tr>
+<tr><td>Sector and gross exposure</td><td><code>SOCPLinearSectorExposure</code></td></tr>
+<tr><td>Sector neutral</td><td><code>SOCPLinearSectorNeutrality</code></td></tr>
+<tr><td>Market impact</td><td><code>MarketImpact1</code> in a <code>SOCPPortfolioObjectiveFunction</code></td></tr>
+<tr><td>The problem and its solution</td><td><code>SimpleSOCPPortfolio</code>, <code>PrimalDualInteriorPointMinimizer1</code></td></tr>
+</tbody></table>
+<h3 id="accuracy">Accuracy</h3>
+<p>Every run follows the same steps.</p>
+<ol>
+<li>The app solves the problem three times, with the returns and covariances multiplied by three different constants. The scaling does not change the best portfolio, but the solver converges better at some scales than at others.</li>
+<li>Each solve runs for up to 300 iterations.</li>
+<li>The app checks every answer against the constraints itself, to within 0.005% of capital.</li>
+<li>It keeps the answer with the highest objective among those that pass.</li>
+</ol>
+<p>A portfolio in a report therefore always meets its constraints, and the Constraint checks table shows the values.</p>
+<p>How close the answer is to the best possible portfolio depends on the constraints.</p>
+<ul>
+<li><b>Without an exposure limit.</b> With a budget, minimum and maximum weights, skipped assets and market impact, the answers agreed with an independent reference in every test problem, and a long-only run reproduces Basic Markowitz's weights.</li>
+<li><b>With a gross exposure or sector exposure limit</b>, the weights are approximate.
+<ul>
+<li>The solver ends 0.1% to 0.3% of capital inside an exposure limit that binds, for example at 24.92% against a limit of 25%.</li>
+<li>An asset that should be at zero can show a few hundredths of a percent.</li>
+<li>More iterations and other scalings do not change this.</li>
+<li>On real price data the weights were within 0.4% of capital of the reference. On randomly generated problems the difference was occasionally a few percent.</li>
+</ul></li>
+</ul>
+<p>The same request on the same prices always returns the same weights.</p>
+<h3>Differences from the reference model</h3>
+<p>AlgoQuant's SOCP portfolio model is written for a portfolio that already holds positions and decides what to trade. This page uses it for a portfolio that starts from cash.</p>
+<ul>
+<li>The position after trading is the trade itself. The model's limit on borrowing an asset, its maximum loan, is therefore the minimum weight.</li>
+<li>Gross exposure is an upper limit that the optimizer may stay below. In the model, total exposure is a target that must be met exactly.</li>
+<li>The maximum weight limits long positions and the minimum weight limits short positions, each on its own. The model's position limit is one bound on the size of a position in either direction.</li>
+<li>Market impact uses one coefficient for every asset. The model's version has coefficients for each asset, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>x</mi><mi>i</mi></msub><msup><mi mathvariant="normal">∣</mi><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup><mi mathvariant="normal">/</mi><msqrt><msub><mi>v</mi><mi>i</mi></msub></msqrt><mo>+</mo><msub><mi>c</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>x</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi></mrow><annotation encoding="application/x-tex">\theta_i|x_i|^{3/2}/\sqrt{v_i}+c_i|x_i|</annotation></semantics></math> for a trade <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">x_i</annotation></semantics></math>, which prices alone do not provide.</li>
+</ul>
+<h2>Run the optimizer</h2>
+<ol>
+<li>Open <a href="https://portoptim.nmfin.tech/markowitz/socp">SOCP Markowitz</a>. The form starts with the Magnificent Seven stocks from January 1, 2020, risk aversion 10, a 70% training share and the Long only preset.</li>
+<li>Choose a preset or set your own constraints.</li>
+<li>Select Run optimization.</li>
+<li>Check the Constraint checks table in the report.</li>
+</ol>
+<p>See the <a href="usage.html">usage guide</a> for data sources and saved runs.</p>
+<h2>References</h2>
+<ul>
+<li>NM FinTech, <a href="https://nmfin.tech/products/algoquant/models/socp-portfolio-optimization">SOCP portfolio optimization in AlgoQuant</a>.</li>
+<li>NM FinTech, “Reformulate the Portfolio Optimization Problem as a Second Order Cone Programming Problem”, short version, December 2013. The reference model on this page.</li>
+<li>AlgoQuant examples wiki, <a href="https://github.com/nmltd/algoquant-examples/wiki/Model-SOCPMarkowitzComparisonDemo">SOCP Markowitz comparison demo</a>.</li>
+<li>M. S. Lobo, L. Vandenberghe, S. Boyd and H. Lebret, “Applications of second-order cone programming”, <i>Linear Algebra and its Applications</i> 284 (1998), 193–228.</li>
+<li>M. S. Lobo, M. Fazel and S. Boyd, “Portfolio optimization with linear and fixed transaction costs”, <i>Annals of Operations Research</i> 152 (2007), 341–365.</li>
+</ul>
+</article></main></body></html>

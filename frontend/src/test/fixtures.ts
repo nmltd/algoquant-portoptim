@@ -1,5 +1,5 @@
 import {vi} from 'vitest';
-import type {Analysis, Measure, PriceTable, Run, RunningRun} from '../types';
+import type {Analysis, Measure, PriceTable, Run, RunningRun, SocpRun} from '../types';
 
 export const RUN_ID = '0b7c5c1e-9f8a-4b4e-8d1e-2f3a4b5c6d7e';
 
@@ -44,6 +44,42 @@ export function runningRun(overrides: Partial<RunningRun> = {}): RunningRun {
   };
 }
 
+export const SOCP_ID = '3f1a6c2d-8b7e-4a5f-9c0d-1e2f3a4b5c6d';
+
+/**
+ * An SOCP Markowitz report over the same test period: a 130/30 portfolio of four assets with a 60% cap, one
+ * asset excluded and two in a sector.
+ */
+export function socpRun(overrides: Partial<SocpRun> = {}): SocpRun {
+  return {
+    ...run(), id: SOCP_ID,
+    request: {
+      source: 'yahoo', symbols: ['AAPL', 'MSFT', 'NVDA', 'TSLA'], start: '2020-01-01', end: '2024-02-01', risk: 10, trainingShare: .7,
+      constraints: {
+        budget: 'invested', minWeight: -.3, maxWeight: .6, grossExposure: 1.6, impact: 0,
+        assets: {AAPL: {sector: 'Tech'}, MSFT: {sector: 'Tech'}, NVDA: {excluded: true}},
+        sectors: [{name: 'Tech', maxExposure: 1.2, neutral: false}]
+      }
+    },
+    methodLabel: 'SOCP Markowitz mean–variance',
+    weights: [.6, .55, 0, -.15],
+    positions: [
+      {min: -.3, max: .6, sector: 'Tech', status: 'atMax'}, {min: -.3, max: .6, sector: 'Tech', status: 'inside'},
+      {min: 0, max: 0, sector: null, status: 'excluded'}, {min: -.3, max: .6, sector: null, status: 'inside'}
+    ],
+    checks: [
+      {kind: 'budget', name: null, relation: '=', limit: 1, value: 1, binding: true},
+      {kind: 'gross', name: null, relation: '≤', limit: 1.6, value: 1.3, binding: false},
+      {kind: 'sectorExposure', name: 'Tech', relation: '≤', limit: 1.2, value: 1.15, binding: false}
+    ],
+    fit: {expectedReturn: .31, volatility: .24},
+    markowitz: [.7, .3, 0, 0], markowitzFit: {expectedReturn: .28, volatility: .22},
+    notes: ['Target weights are reset each observation. Trading costs, borrow costs and taxes are excluded.',
+      'This allocation contains short positions.'],
+    ...overrides
+  };
+}
+
 const measures = (scale: number): Measure[] => [
   {group: 'Returns', label: 'Total return', sourceClass: 'TotalReturn', unit: 'fraction', status: 'ok', value: .29 * scale, detail: 'Whole test period'},
   {group: 'Returns', label: 'Average daily return', sourceClass: 'MeanReturn', unit: 'fraction', status: 'ok', value: .001 * scale},
@@ -73,6 +109,7 @@ const json = (status: number, body: unknown) =>
 export function mockServer({analysisStatus = 200, runStatus = 201, embedded = true} = {}) {
   const sent = () => run(embedded ? {performance: analysis()} : {});
   const sentRunning = () => runningRun(embedded ? {performance: analysis()} : {});
+  const sentSocp = () => socpRun(embedded ? {performance: analysis()} : {});
   const calls: {url: string; init?: RequestInit}[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -81,10 +118,13 @@ export function mockServer({analysisStatus = 200, runStatus = 201, embedded = tr
       return runStatus === 201 ? json(201, sent()) : json(runStatus, {error: 'Enter 2–8 distinct symbols.'});
     if (url === '/api/runs/running' && init?.method === 'POST')
       return runStatus === 201 ? json(201, sentRunning()) : json(runStatus, {error: 'Choose a training length of 1–120 months.'});
-    if (url === '/api/runs/' + RUN_ID + '/performance' || url === '/api/runs/' + RUNNING_ID + '/performance')
+    if (url === '/api/runs/socp' && init?.method === 'POST')
+      return runStatus === 201 ? json(201, sentSocp()) : json(runStatus, {error: 'These limits let the weights add up to 40% at most, so the portfolio cannot be fully invested.'});
+    if ([RUN_ID, RUNNING_ID, SOCP_ID].some(id => url === '/api/runs/' + id + '/performance'))
       return analysisStatus === 200 ? json(200, analysis()) : json(analysisStatus, {error: 'busy'});
     if (url === '/api/runs/' + RUN_ID) return json(200, sent());
     if (url === '/api/runs/' + RUNNING_ID) return json(200, sentRunning());
+    if (url === '/api/runs/' + SOCP_ID) return json(200, sentSocp());
     if (url === '/api/data' && init?.method === 'POST') {
       if (typeof init.body === 'string') {
         const link = JSON.parse(init.body).url as string;

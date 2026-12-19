@@ -16,7 +16,7 @@ const view = (run: Run): ReportView => ({
 /** An optimizer page that writes its functions inline, so the shell gets new ones each time the page renders. */
 function InlinePage() {
   const [risk, setRisk] = useState('10');
-  return <Workspace route="/markowitz/basic" name="An optimizer" tag="Test" summary="" tutorial="#"
+  return <Workspace route="/markowitz/basic" name="An optimizer" tag="Test" icon="allocation" summary="" tutorial="#"
     pending="" progress="" create={() => getRun(RUN_ID)} open={id => getRun(id)}
     view={run => view(run)} exportCsv={() => {}} allocation={() => null}
     model={<input aria-label="Risk" value={risk} onChange={event => setRisk(event.target.value)}/>}/>;
@@ -32,5 +32,17 @@ describe('Optimizer page shell', () => {
     await new Promise(resolve => setTimeout(resolve, 60));
     expect(calls.filter(call => call.url === '/api/runs/' + RUN_ID)).toHaveLength(1);
     expect(screen.getByText('Saved report loaded.')).toBeTruthy();
+  });
+
+  it('links back to the list in the same tab and opens the forum in a new one', () => {
+    window.history.replaceState(null, '', '/markowitz/basic');
+    mockServer();
+    render(<InlinePage/>);
+    const back = screen.getByRole('link', {name: 'Back'});
+    expect(back.getAttribute('href')).toBe('/');
+    expect(back.getAttribute('target')).toBeNull();
+    const forum = screen.getByRole('link', {name: /Ask the forum/});
+    expect(forum.getAttribute('target')).toBe('_blank');
+    expect(forum.getAttribute('rel')).toContain('noopener');
   });
 });

@@ -186,10 +186,7 @@ final class Portfolio {
         int n = symbols.size();
         var dates = history.dates();
         var initial = new DenseVector(n, 1.0 / n);
-        var lookup = new PortfolioOptimizationAlgorithm.SymbolLookup() {
-            public String getSymbol(int index) { return symbols.get(index - 1); }
-            public int getIndex(String symbol) { return symbols.indexOf(symbol) + 1; }
-        };
+        var lookup = lookup(symbols);
         var optimizer = new MarkowitzOptimizationAlgorithm(risk);
         double[] weights;
         try {
@@ -203,6 +200,14 @@ final class Portfolio {
                 || Math.abs(Arrays.stream(weights).sum() - 1) > .0001)
             throw new IllegalArgumentException("The solver did not return a valid fully invested allocation.");
         return weights;
+    }
+
+    /** AlgoQuant's way of naming the columns of a returns matrix: asset 1 is the first symbol. */
+    static PortfolioOptimizationAlgorithm.SymbolLookup lookup(List<String> symbols) {
+        return new PortfolioOptimizationAlgorithm.SymbolLookup() {
+            public String getSymbol(int index) { return symbols.get(index - 1); }
+            public int getIndex(String symbol) { return symbols.indexOf(symbol) + 1; }
+        };
     }
 
     /** A test period's profit and loss: equity, drawdown and statistics of the model and of equal weight. */

@@ -72,7 +72,7 @@ export function MarkowitzRunning() {
   const [trainingMonths, setTrainingMonths] = useState('24');
   const [rebalanceMonths, setRebalanceMonths] = useState('6');
   const [risk, setRisk] = useState('10');
-  return <Workspace route={ROUTE} name="Running Markowitz" tag="Rolling window" tutorial={DOCS_URL + 'running.html'}
+  return <Workspace route={ROUTE} name="Running Markowitz" tag="Rolling window" icon="rolling" tutorial={DOCS_URL + 'running.html'}
     historyKey={HISTORY_KEY}
     summary="Refit mean–variance weights on a rolling window of past prices at each rebalance, then test them against an equal-weight portfolio."
     pending="Refitting Markowitz weights…" progress="Refitting the weights at each rebalance, then testing them."
